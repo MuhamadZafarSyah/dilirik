@@ -3,15 +3,16 @@
 import { useState } from "react"
 import Link from "next/link"
 import { motion } from "framer-motion"
-import { FiBriefcase, FiPlus, FiZap, FiSearch, FiArrowRight, FiGlobe, FiTrash2 } from "react-icons/fi"
-import type { JobParsed } from "@dilirik/shared"
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
+import { FiBriefcase, FiPlus, FiZap, FiArrowRight, FiGlobe, FiTrash2 } from "react-icons/fi"
+import type { JobParsed, PageMeta } from "@dilirik/shared"
+import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import { api, errorMessage } from "@/lib/api"
 import { Skeleton } from "boneyard-js/react"
 import { Card } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
 import { ConfirmDialog } from "@/components/ui/confirm-dialog"
 import { EmptyState } from "@/components/ui/empty-state"
+import { Pagination, useClampPage } from "@/components/ui/pagination"
 import { useToast } from "@/components/ui/toast"
 import { useI18n } from "@/lib/i18n"
 
@@ -31,17 +32,23 @@ export default function JobsPage() {
   const { t } = useI18n()
   const { toast } = useToast()
   const queryClient = useQueryClient()
-  const [search, setSearch] = useState("")
   const [jobToDelete, setJobToDelete] = useState<JobItem | null>(null)
 
+  const [page, setPage] = useState(1)
+
   const jobsQuery = useQuery({
-    queryKey: ["jobs"],
+    queryKey: ["jobs", "list", page],
+    placeholderData: keepPreviousData,
     queryFn: async () => {
-      const { data } = await api.get<{ jobs: JobItem[] }>("/api/jobs")
-      return data.jobs
+      const { data } = await api.get<{ jobs: JobItem[]; meta: PageMeta }>("/api/jobs", {
+        params: { page },
+      })
+      return data
     },
   })
-  const jobs = jobsQuery.data ?? (jobsQuery.isError ? [] : null)
+  const jobs = jobsQuery.data?.jobs ?? (jobsQuery.isError ? [] : null)
+  const meta = jobsQuery.data?.meta
+  useClampPage(page, setPage, meta)
 
   const deleteMutation = useMutation({
     mutationFn: async (id: string) => {
@@ -53,13 +60,6 @@ export default function JobsPage() {
     },
     onError: (err) => toast(errorMessage(err), "error"),
   })
-
-  const filteredJobs = jobs?.filter((job) => {
-    const title = job.parsedJson.jobTitle?.toLowerCase() || ""
-    const company = job.parsedJson.company?.toLowerCase() || ""
-    const query = search.toLowerCase()
-    return title.includes(query) || company.includes(query)
-  }) ?? []
 
   return (
     <motion.div
@@ -97,18 +97,15 @@ export default function JobsPage() {
                 ctaHref="/app/jobs/new"
               />
             </motion.div>
-          ) : filteredJobs.length === 0 ? (
-            <motion.div variants={itemVariants} className="text-center py-12">
-              <p className="scrawl text-muted text-2xl">Lowongan tidak ditemukan 🔍</p>
-            </motion.div>
           ) : (
             <motion.div
+              key={meta?.page}
               variants={containerVariants}
               initial="hidden"
               animate="visible"
               className="grid gap-4 md:grid-cols-2"
             >
-              {filteredJobs.map((job, i) => (
+              {jobs.map((job, i) => (
                 <motion.div
                   key={job.id}
                   variants={itemVariants}
@@ -187,6 +184,8 @@ export default function JobsPage() {
           )
         ) : null}
       </Skeleton>
+
+      <Pagination meta={meta} onPageChange={setPage} disabled={jobsQuery.isFetching} />
 
       {/* Konfirmasi Hapus Lowongan */}
       <ConfirmDialog

@@ -26,7 +26,7 @@ type CvDetail = {
   createdAt: string
 }
 
-type CvListItem = { id: string; version: number; parentCvId: string | null }
+type CvVersionItem = { id: string; version: number }
 
 /** Detail CV: desain asli (PDF) + hasil parsing terstruktur + aksi (analisis, compare, download Word/PDF, hapus). */
 export default function CvDetailPage({ params }: { params: Promise<{ id: string }> }) {
@@ -46,12 +46,12 @@ export default function CvDetailPage({ params }: { params: Promise<{ id: string 
     },
   })
 
-  // Versi lain diturunkan dari cache ["cvs"] — tidak perlu effect berantai.
-  const allCvsQuery = useQuery({
-    queryKey: ["cvs"],
+  // Versi lain diambil langsung — list CV dipaginasi, jadi tidak bisa diturunkan dari sana.
+  const versionsQuery = useQuery({
+    queryKey: ["cvs", "versions", id],
     queryFn: async () => {
-      const { data } = await api.get<{ cvs: CvListItem[] }>("/api/cv")
-      return data.cvs
+      const { data } = await api.get<{ versions: CvVersionItem[] }>(`/api/cv/${id}/versions`)
+      return data.versions
     },
   })
 
@@ -73,13 +73,7 @@ export default function CvDetailPage({ params }: { params: Promise<{ id: string 
   }, [cvQuery.isError, router])
 
   const cv = cvQuery.data ?? null
-  const rootId = cv ? (cv.parentCvId ?? cv.id) : null
-  const siblings =
-    cv && allCvsQuery.data
-      ? allCvsQuery.data
-          .filter((c) => (c.parentCvId === rootId || c.id === rootId) && c.id !== id)
-          .map((c) => ({ id: c.id, version: c.version }))
-      : []
+  const siblings = versionsQuery.data ?? []
 
   if (!cv) return <p className="scrawl text-2xl">{t("loading")}</p>
   const s = cv.structuredJson

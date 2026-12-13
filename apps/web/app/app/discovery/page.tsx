@@ -23,6 +23,7 @@ import {
 } from "@/components/ui/select"
 import { useToast } from "@/components/ui/toast"
 import { api, errorMessage } from "@/lib/api"
+import { useCvOptions } from "@/lib/picker-queries"
 import { useI18n } from "@/lib/i18n"
 import { cn } from "@/lib/utils"
 
@@ -35,8 +36,6 @@ import { cn } from "@/lib/utils"
  * - Kosong lebih baik daripada sampah: kalau tidak ada yang cocok, katakan apa
  *   adanya dan tawarkan notifikasi, jangan diisi hasil asal-asalan.
  */
-
-type CvListItem = { id: string; title: string; version: number }
 
 type SearchProfile = {
   id: string
@@ -106,13 +105,7 @@ function DiscoveryContent() {
   const [isFilterDrawerOpen, setIsFilterDrawerOpen] = useState(false)
   const [customFilters, setCustomFilters] = useState<SearchFilters>(DEFAULT_FILTERS)
 
-  const cvsQuery = useQuery({
-    queryKey: ["cvs"],
-    queryFn: async () => {
-      const response = await api.get<{ cvs: CvListItem[] }>("/api/cv")
-      return response.data.cvs
-    },
-  })
+  const cvsQuery = useCvOptions()
 
   const cvs = cvsQuery.data ?? []
   const activeCvId = selectedCvId || paramCvId || cvs[0]?.id || ""

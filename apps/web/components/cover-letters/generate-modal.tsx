@@ -3,7 +3,7 @@
 import { useState, useEffect } from "react"
 import Link from "next/link"
 import { useRouter } from "next/navigation"
-import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query"
+import { useMutation, useQueryClient } from "@tanstack/react-query"
 import { FiCheck, FiFileText, FiPlus, FiStar, FiZap } from "react-icons/fi"
 import {
   COVER_LETTER_TEMPLATE_LABELS,
@@ -11,6 +11,7 @@ import {
   type CoverLetterTemplate,
 } from "@dilirik/shared"
 import { api, errorMessage } from "@/lib/api"
+import { useCvOptions, useJobOptions } from "@/lib/picker-queries"
 import { track } from "@/lib/analytics/track"
 import { Button } from "@/components/ui/button"
 import { useToast } from "@/components/ui/toast"
@@ -28,9 +29,6 @@ import {
   SelectValue,
 } from "@/components/ui/select"
 import { cn } from "@/lib/utils"
-
-type CvListItem = { id: string; title: string; version: number }
-type JobListItem = { id: string; parsedJson: { jobTitle?: string; company?: string }; createdAt: string }
 
 const QUICK_INSTRUCTION_SUGGESTIONS = {
   id: [
@@ -70,25 +68,9 @@ export function GenerateCoverLetterModal({
   const [selectedTemplate, setSelectedTemplate] = useState<CoverLetterTemplate>("professional")
   const [customInstructions, setCustomInstructions] = useState("")
 
-  // Query candidate CVs (enabled when modal is open)
-  const cvsQuery = useQuery({
-    queryKey: ["cvs"],
-    enabled: open,
-    queryFn: async () => {
-      const res = await api.get<{ cvs: CvListItem[] }>("/api/cv")
-      return res.data.cvs
-    },
-  })
-
-  // Query job postings (enabled when modal is open)
-  const jobsQuery = useQuery({
-    queryKey: ["jobs"],
-    enabled: open,
-    queryFn: async () => {
-      const res = await api.get<{ jobs: JobListItem[] }>("/api/jobs")
-      return res.data.jobs
-    },
-  })
+  // Data dropdown hanya diambil saat modal terbuka
+  const cvsQuery = useCvOptions(open)
+  const jobsQuery = useJobOptions(open)
 
   // Auto sync initial query parameters
   useEffect(() => {

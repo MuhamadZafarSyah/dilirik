@@ -1,6 +1,6 @@
 import { Router } from "express"
 import multer from "multer"
-import { createCvSchema, updateCvTitleSchema, MAX_CV_CHARS } from "@dilirik/shared"
+import { createCvSchema, paginationQuerySchema, updateCvTitleSchema, MAX_CV_CHARS } from "@dilirik/shared"
 import { requireAuth } from "../middleware/requireAuth"
 import { rateLimit } from "../middleware/rateLimit"
 import { HttpError } from "../middleware/errorHandler"
@@ -35,10 +35,23 @@ const upload = multer({
 export const cvRouter: Router = Router()
 cvRouter.use(requireAuth)
 
-// List semua CV (dengan versi)
+// List master CV per halaman (versi revisinya ikut)
 cvRouter.get("/", async (req, res, next) => {
   try {
-    res.json({ cvs: await cvService.listCvs(req.userId!) })
+    res.json(await cvService.listCvs(req.userId!, paginationQuerySchema.parse(req.query)))
+  } catch (e) { next(e) }
+})
+
+// Daftar ringan untuk dropdown — harus di atas "/:id"
+cvRouter.get("/options", async (req, res, next) => {
+  try {
+    res.json({ cvs: await cvService.listCvOptions(req.userId!) })
+  } catch (e) { next(e) }
+})
+
+cvRouter.get("/:id/versions", async (req, res, next) => {
+  try {
+    res.json({ versions: await cvService.listCvVersions(req.userId!, req.params.id!) })
   } catch (e) { next(e) }
 })
 
@@ -105,7 +118,7 @@ cvRouter.post("/upload", rateLimit("cv-upload", 5, 60), upload.single("file"), a
 // Download file desain ASLI (PDF/DOCX yang di-upload, atau DOCX hasil revisi native)
 cvRouter.get("/:id/file", async (req, res, next) => {
   try {
-    const cv = await cvService.getCv(req.userId!, req.params.id!)
+    const cv = await cvService.getCvFileInfo(req.userId!, req.params.id!)
     if (!cv.fileKey) {
       throw new HttpError(404, "NO_FILE", "CV ini tidak punya file desain asli (dibuat via paste teks)")
     }
@@ -132,7 +145,7 @@ cvRouter.get("/:id/file", async (req, res, next) => {
 cvRouter.get("/:id/file/pdf", rateLimit("cv-file-pdf", 10, 60), async (req, res, next) => {
   try {
     const id = req.params.id as string
-    const cv = await cvService.getCv(req.userId!, id)
+    const cv = await cvService.getCvFileInfo(req.userId!, id)
     const pdf = await previewService.getOriginalPdfPreview(req.userId!, id)
     const slug = cv.title.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/(^-|-$)/g, "") || "cv"
     res.setHeader("Content-Type", "application/pdf")

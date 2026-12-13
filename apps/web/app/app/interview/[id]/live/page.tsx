@@ -4,7 +4,7 @@ import { use, useEffect, useRef, useState } from "react"
 import { useRouter } from "next/navigation"
 import { useQuery } from "@tanstack/react-query"
 import { motion } from "framer-motion"
-import { FiMic, FiMicOff, FiPhoneOff, FiVolume2, FiMessageSquare } from "react-icons/fi"
+import { FiMic, FiMicOff, FiPhoneOff, FiVolume2, FiMessageSquare, FiZap } from "react-icons/fi"
 import { api } from "@/lib/api"
 import { track } from "@/lib/analytics/track"
 import { Button } from "@/components/ui/button"
@@ -307,6 +307,20 @@ export default function InterviewLivePage({ params }: { params: Promise<{ id: st
 
           {/* Control Bar */}
           <div className="flex flex-wrap items-center justify-center gap-3 bg-panel border-2 border-line rounded-2xl p-4 shadow-paper">
+            {/* Tombol Cepat Selesai Menjawab: Mempercepat respons AI seketika */}
+            {!live.interviewerSpeaking && (
+              <Button
+                variant="yellow"
+                size="sm"
+                icon={<FiZap />}
+                onClick={() => live.finishTurn()}
+                disabled={live.phase !== "live"}
+                className="font-bold border-2 border-ink shadow-paper"
+              >
+                {lang === "id" ? "⚡ Selesai Menjawab" : "⚡ Done Speaking"}
+              </Button>
+            )}
+
             <Button
               variant={live.muted ? "danger" : "secondary"}
               size="sm"

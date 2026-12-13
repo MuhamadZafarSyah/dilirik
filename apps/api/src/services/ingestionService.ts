@@ -48,25 +48,35 @@ export type IngestionSummary = {
 
 /** Sinkronkan seed daftar kurasi. Idempoten — aman dipanggil setiap run. */
 export async function ensureCuratedCompanies(): Promise<number> {
-  let created = 0
+  // Satu SELECT lalu hanya menulis yang baru/berubah — bukan upsert per baris seed.
+  const existing = await prisma.curatedCompany.findMany({
+    select: { atsProvider: true, atsSlug: true, name: true, region: true },
+  })
+  const keyOf = (c: { atsProvider: string; atsSlug: string }) => `${c.atsProvider}:${c.atsSlug}`
+  const byKey = new Map(existing.map((company) => [keyOf(company), company]))
+
+  const missing = CURATED_COMPANIES_SEED.filter((company) => !byKey.has(keyOf(company)))
+  const { count: created } = missing.length
+    ? await prisma.curatedCompany.createMany({
+        data: missing.map(({ name, atsProvider, atsSlug, region }) => ({
+          name,
+          atsProvider,
+          atsSlug,
+          region,
+        })),
+        skipDuplicates: true,
+      })
+    : { count: 0 }
+
   for (const company of CURATED_COMPANIES_SEED) {
-    const result = await prisma.curatedCompany.upsert({
+    const row = byKey.get(keyOf(company))
+    if (!row || (row.name === company.name && row.region === company.region)) continue
+    await prisma.curatedCompany.update({
       where: {
-        atsProvider_atsSlug: {
-          atsProvider: company.atsProvider,
-          atsSlug: company.atsSlug,
-        },
+        atsProvider_atsSlug: { atsProvider: company.atsProvider, atsSlug: company.atsSlug },
       },
-      create: {
-        name: company.name,
-        atsProvider: company.atsProvider,
-        atsSlug: company.atsSlug,
-        region: company.region,
-      },
-      update: { name: company.name, region: company.region },
-      select: { createdAt: true, updatedAt: true },
+      data: { name: company.name, region: company.region },
     })
-    if (result.createdAt.getTime() === result.updatedAt.getTime()) created++
   }
   return created
 }
@@ -84,54 +94,69 @@ function isLikelyStale(postedAt: string | null | undefined): boolean {
   return Date.now() - posted > DISCOVERY_STALE_DAYS * MS_PER_DAY
 }
 
+function toJobRow(job: MergedJob) {
+  const postedAt = job.postedAt ? new Date(job.postedAt) : null
+  return {
+    title: job.title,
+    titleNorm: job.titleNorm,
+    company: job.company,
+    companyNorm: job.companyNorm,
+    location: job.location ?? null,
+    locationNorm: job.locationNorm ?? null,
+    city: job.city ?? null,
+    remoteType: job.remoteType ?? null,
+    descriptionSnippet: job.descriptionSnippet,
+    skillTermsJson: job.skillTerms,
+    salaryMin: job.salaryMin ?? null,
+    salaryMax: job.salaryMax ?? null,
+    currency: job.currency ?? null,
+    salaryPeriod: job.salaryPeriod ?? null,
+    sourcesJson: job.sources,
+    primarySource: job.primarySource,
+    applyUrl: job.applyUrl,
+    sourceUrl: job.sourceUrl,
+    postedAt: postedAt && !Number.isNaN(postedAt.getTime()) ? postedAt : null,
+    validThrough: job.validThrough ? new Date(job.validThrough) : null,
+    lastSeenAt: new Date(),
+    expiresAt: expiryFor(job),
+    isLikelyStale: isLikelyStale(job.postedAt),
+  }
+}
+
+const UPSERT_BATCH = 100
+/** Kecil supaya tidak menghabiskan connection pool Neon. */
+const UPSERT_CONCURRENCY = 5
+
 async function upsertJobs(jobs: MergedJob[]): Promise<{ upserted: number; created: number }> {
-  let upserted = 0
+  // Fingerprint ganda yang ditulis paralel akan bertabrakan di unique index.
+  const unique = [...new Map(jobs.map((job) => [job.fingerprint, job])).values()]
   let created = 0
 
-  for (const job of jobs) {
-    const postedAt = job.postedAt ? new Date(job.postedAt) : null
-    const data = {
-      title: job.title,
-      titleNorm: job.titleNorm,
-      company: job.company,
-      companyNorm: job.companyNorm,
-      location: job.location ?? null,
-      locationNorm: job.locationNorm ?? null,
-      city: job.city ?? null,
-      remoteType: job.remoteType ?? null,
-      descriptionSnippet: job.descriptionSnippet,
-      skillTermsJson: job.skillTerms,
-      salaryMin: job.salaryMin ?? null,
-      salaryMax: job.salaryMax ?? null,
-      currency: job.currency ?? null,
-      salaryPeriod: job.salaryPeriod ?? null,
-      sourcesJson: job.sources,
-      primarySource: job.primarySource,
-      applyUrl: job.applyUrl,
-      sourceUrl: job.sourceUrl,
-      postedAt: postedAt && !Number.isNaN(postedAt.getTime()) ? postedAt : null,
-      validThrough: job.validThrough ? new Date(job.validThrough) : null,
-      lastSeenAt: new Date(),
-      expiresAt: expiryFor(job),
-      isLikelyStale: isLikelyStale(job.postedAt),
+  for (let start = 0; start < unique.length; start += UPSERT_BATCH) {
+    const batch = unique.slice(start, start + UPSERT_BATCH)
+    // Satu SELECT per batch (bukan per lowongan) untuk menghitung baris baru.
+    const existing = await prisma.discoveredJob.findMany({
+      where: { fingerprint: { in: batch.map((job) => job.fingerprint) } },
+      select: { fingerprint: true },
+    })
+    created += batch.length - existing.length
+
+    for (let i = 0; i < batch.length; i += UPSERT_CONCURRENCY) {
+      await Promise.all(
+        batch.slice(i, i + UPSERT_CONCURRENCY).map((job) => {
+          const data = toJobRow(job)
+          return prisma.discoveredJob.upsert({
+            where: { fingerprint: job.fingerprint },
+            create: { fingerprint: job.fingerprint, ...data },
+            update: data,
+            select: { id: true },
+          })
+        }),
+      )
     }
-
-    const existing = await prisma.discoveredJob.findUnique({
-      where: { fingerprint: job.fingerprint },
-      select: { id: true },
-    })
-
-    await prisma.discoveredJob.upsert({
-      where: { fingerprint: job.fingerprint },
-      create: { fingerprint: job.fingerprint, ...data },
-      update: data,
-    })
-
-    upserted++
-    if (!existing) created++
   }
 
-  return { upserted, created }
+  return { upserted: unique.length, created }
 }
 
 /**

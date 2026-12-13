@@ -1,8 +1,8 @@
 "use client"
 
-import { useState, useEffect, useMemo, Suspense } from "react"
+import { useState, useEffect, Suspense } from "react"
 import { useSearchParams } from "next/navigation"
-import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query"
+import { keepPreviousData, useQuery, useMutation, useQueryClient } from "@tanstack/react-query"
 import { motion } from "framer-motion"
 import {
   FiPlus,
@@ -17,12 +17,13 @@ import { useI18n } from "@/lib/i18n"
 import { Button } from "@/components/ui/button"
 import { EmptyState } from "@/components/ui/empty-state"
 import { ConfirmDialog } from "@/components/ui/confirm-dialog"
+import { Pagination, useClampPage } from "@/components/ui/pagination"
 import { useToast } from "@/components/ui/toast"
 import { CoverLetterCard } from "@/components/cover-letters/cover-letter-card"
 import { GenerateCoverLetterModal } from "@/components/cover-letters/generate-modal"
 import {
   type CoverLetterDto,
-  type CoverLetterTemplate,
+  type PageMeta,
 } from "@dilirik/shared"
 import { cn } from "@/lib/utils"
 
@@ -69,14 +70,35 @@ function CoverLettersContent() {
     }
   }, [initialCvId, initialJobId])
 
-  // Query: Cover Letters List
+  // Pencarian menunggu user berhenti mengetik supaya tidak query per huruf
+  const [debouncedSearch, setDebouncedSearch] = useState("")
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      setDebouncedSearch(searchQuery.trim())
+      setPage(1)
+    }, 300)
+    return () => clearTimeout(timer)
+  }, [searchQuery])
+
+  // Query: Cover Letters List (filter & pencarian dijalankan di server)
+  const [page, setPage] = useState(1)
   const listQuery = useQuery({
-    queryKey: ["cover-letters"],
+    queryKey: ["cover-letters", "list", page, debouncedSearch, selectedTemplateFilter, selectedLangFilter],
+    placeholderData: keepPreviousData,
     queryFn: async () => {
-      const res = await api.get<{ coverLetters: CoverLetterDto[] }>("/api/cover-letters")
-      return res.data.coverLetters
+      const res = await api.get<{ coverLetters: CoverLetterDto[]; meta: PageMeta }>("/api/cover-letters", {
+        params: {
+          page,
+          q: debouncedSearch || undefined,
+          template: selectedTemplateFilter === "all" ? undefined : selectedTemplateFilter,
+          language: selectedLangFilter === "all" ? undefined : selectedLangFilter,
+        },
+      })
+      return res.data
     },
   })
+  const meta = listQuery.data?.meta
+  useClampPage(page, setPage, meta)
 
   // Query: Quota Info
   const quotaQuery = useQuery({
@@ -105,31 +127,8 @@ function CoverLettersContent() {
     },
   })
 
-  const rawCoverLetters = listQuery.data ?? []
+  const coverLetters = listQuery.data?.coverLetters ?? []
   const quota = quotaQuery.data
-
-  // Filtered Cover Letters
-  const filteredCoverLetters = useMemo(() => {
-    return rawCoverLetters.filter((cl) => {
-      // Template filter
-      if (selectedTemplateFilter !== "all" && cl.template !== selectedTemplateFilter) {
-        return false
-      }
-      // Language filter
-      if (selectedLangFilter !== "all" && cl.language !== selectedLangFilter) {
-        return false
-      }
-      // Search query filter
-      if (searchQuery.trim()) {
-        const q = searchQuery.toLowerCase().trim()
-        const title = (cl.jobPosting?.title || "").toLowerCase()
-        const company = (cl.jobPosting?.company || "").toLowerCase()
-        const text = cl.text.toLowerCase()
-        return title.includes(q) || company.includes(q) || text.includes(q)
-      }
-      return true
-    })
-  }, [rawCoverLetters, selectedTemplateFilter, selectedLangFilter, searchQuery])
 
   const isFilterActive = searchQuery.trim() !== "" || selectedTemplateFilter !== "all" || selectedLangFilter !== "all"
 
@@ -140,6 +139,7 @@ function CoverLettersContent() {
   }
 
   function resetFilters() {
+    setPage(1)
     setSearchQuery("")
     setSelectedTemplateFilter("all")
     setSelectedLangFilter("all")
@@ -195,7 +195,7 @@ function CoverLettersContent() {
       </motion.header>
 
       {/* Filter & Search Bar */}
-      {rawCoverLetters.length > 0 && (
+      {(coverLetters.length > 0 || isFilterActive) && (
         <motion.div
           variants={itemVariants}
           className="bg-panel border-2 border-line rounded-2xl p-4 shadow-paper space-y-3"
@@ -241,7 +241,10 @@ function CoverLettersContent() {
               ).map(([key, label]) => (
                 <button
                   key={key}
-                  onClick={() => setSelectedTemplateFilter(key)}
+                  onClick={() => {
+                    setSelectedTemplateFilter(key)
+                    setPage(1)
+                  }}
                   className={cn(
                     "label text-xs font-bold uppercase px-3 py-1 rounded-lg border transition-all cursor-pointer select-none",
                     selectedTemplateFilter === key
@@ -274,7 +277,7 @@ function CoverLettersContent() {
             <div key={i} className="h-60 bg-panel/60 border-2 border-line rounded-2xl p-5 shadow-paper" />
           ))}
         </div>
-      ) : rawCoverLetters.length === 0 ? (
+      ) : coverLetters.length === 0 && !isFilterActive ? (
         <motion.div variants={itemVariants}>
           <EmptyState
             title={lang === "id" ? "Belum ada surat lamaran" : "No cover letters yet"}
@@ -288,7 +291,7 @@ function CoverLettersContent() {
             }
           />
         </motion.div>
-      ) : filteredCoverLetters.length === 0 ? (
+      ) : coverLetters.length === 0 ? (
         <motion.div variants={itemVariants} className="text-center py-12 space-y-3">
           <div className="inline-block bg-panel border-2 border-line p-4 rounded-full shadow-paper text-2xl">
             🔍
@@ -307,7 +310,7 @@ function CoverLettersContent() {
         </motion.div>
       ) : (
         <motion.div variants={itemVariants} className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-          {filteredCoverLetters.map((cl, idx) => (
+          {coverLetters.map((cl, idx) => (
             <CoverLetterCard
               key={cl.id}
               coverLetter={cl}
@@ -319,6 +322,8 @@ function CoverLettersContent() {
           ))}
         </motion.div>
       )}
+
+      <Pagination meta={meta} onPageChange={setPage} disabled={listQuery.isFetching} lang={lang} />
 
       {/* Generator Modal Component */}
       <GenerateCoverLetterModal

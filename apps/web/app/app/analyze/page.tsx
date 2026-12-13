@@ -5,11 +5,13 @@ import Link from "next/link"
 import { useRouter, useSearchParams } from "next/navigation"
 import { motion } from "framer-motion"
 import { FiZap, FiTrash2, FiArrowRight, FiCheckCircle, FiClock, FiAlertTriangle } from "react-icons/fi"
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
+import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
+import type { PageMeta } from "@dilirik/shared"
 import { api, errorMessage, type QuotaInfo } from "@/lib/api"
 import { Button } from "@/components/ui/button"
 import { Card, Sticky } from "@/components/ui/card"
 import { ConfirmDialog } from "@/components/ui/confirm-dialog"
+import { Pagination, useClampPage } from "@/components/ui/pagination"
 import { useToast } from "@/components/ui/toast"
 import { useI18n } from "@/lib/i18n"
 
@@ -29,6 +31,22 @@ const STEP_LABELS: Record<SessionItem["step"], string> = {
   REVIEW: "3/5 · Analisis",
   REVISE: "4/5 · Revisi",
   FINISH: "5/5 · Selesai",
+}
+
+const DRAFT_PAGE_SIZE = 10
+const DONE_PAGE_SIZE = 5
+
+function useSessionPage(status: SessionItem["status"], page: number, limit: number) {
+  return useQuery({
+    queryKey: ["sessions", "list", status, page],
+    placeholderData: keepPreviousData,
+    queryFn: async () => {
+      const { data } = await api.get<{ sessions: SessionItem[]; meta: PageMeta }>("/api/sessions", {
+        params: { status, page, limit },
+      })
+      return data
+    },
+  })
 }
 
 const containerVariants = {
@@ -69,14 +87,13 @@ function AnalyzeHub() {
   const quota = quotaQuery.data ?? null
   const isQuotaExhausted = quota !== null && quota.quota !== null && (quota.remaining ?? 0) <= 0
 
-  const sessionsQuery = useQuery({
-    queryKey: ["sessions"],
-    queryFn: async () => {
-      const { data } = await api.get<{ sessions: SessionItem[] }>("/api/sessions")
-      return data.sessions
-    },
-  })
-  const sessions = sessionsQuery.data ?? null
+  const [draftPage, setDraftPage] = useState(1)
+  const [donePage, setDonePage] = useState(1)
+  const draftsQuery = useSessionPage("DRAFT", draftPage, DRAFT_PAGE_SIZE)
+  const doneQuery = useSessionPage("COMPLETED", donePage, DONE_PAGE_SIZE)
+  useClampPage(draftPage, setDraftPage, draftsQuery.data?.meta)
+  useClampPage(donePage, setDonePage, doneQuery.data?.meta)
+  const listError = draftsQuery.error ?? doneQuery.error
 
   const startMutation = useMutation({
     mutationFn: async () => {
@@ -113,14 +130,14 @@ function AnalyzeHub() {
   })
 
   const busy = startMutation.isPending
-  const error = sessionsQuery.isError
-    ? errorMessage(sessionsQuery.error)
+  const error = listError
+    ? errorMessage(listError)
     : startMutation.error
       ? errorMessage(startMutation.error)
       : null
 
-  const drafts = (sessions ?? []).filter((s) => s.status === "DRAFT")
-  const completed = (sessions ?? []).filter((s) => s.status === "COMPLETED").slice(0, 5)
+  const drafts = draftsQuery.data?.sessions ?? []
+  const completed = doneQuery.data?.sessions ?? []
 
   return (
     <motion.div
@@ -192,10 +209,10 @@ function AnalyzeHub() {
       {/* Active Draft Sessions */}
       <motion.section variants={itemVariants} className="space-y-3">
         <h2 className="hand text-2xl font-bold text-ink flex items-center gap-1.5">
-          📌 Draft Sesi Berjalan ({drafts.length})
+          📌 Draft Sesi Berjalan ({draftsQuery.data?.meta.total ?? 0})
         </h2>
 
-        {sessions === null ? (
+        {draftsQuery.isLoading ? (
           <p className="scrawl text-muted text-base">{t("loading")}</p>
         ) : drafts.length === 0 ? (
           <Card className="text-center py-6">
@@ -265,6 +282,7 @@ function AnalyzeHub() {
             ))}
           </div>
         )}
+        <Pagination meta={draftsQuery.data?.meta} onPageChange={setDraftPage} disabled={draftsQuery.isFetching} />
       </motion.section>
 
       {/* Completed Sessions */}
@@ -300,6 +318,7 @@ function AnalyzeHub() {
               </div>
             ))}
           </div>
+          <Pagination meta={doneQuery.data?.meta} onPageChange={setDonePage} disabled={doneQuery.isFetching} />
         </motion.section>
       )}
 

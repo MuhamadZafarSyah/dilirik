@@ -64,10 +64,10 @@ export class InterviewLiveClient {
         outputAudioTranscription: {},
         realtimeInputConfig: {
           automaticActivityDetection: {
-            prefixPaddingMs: 300,
-            silenceDurationMs: 2500, // jeda mikir panjang itu wajar saat interview
-            startOfSpeechSensitivity: StartSensitivity.START_SENSITIVITY_LOW,
-            endOfSpeechSensitivity: EndSensitivity.END_SENSITIVITY_LOW,
+            prefixPaddingMs: 200,
+            silenceDurationMs: 1200, // jeda natural dan responsif (turun dari 2500ms)
+            startOfSpeechSensitivity: StartSensitivity.START_SENSITIVITY_HIGH,
+            endOfSpeechSensitivity: EndSensitivity.END_SENSITIVITY_HIGH,
           },
         },
       },
@@ -86,6 +86,11 @@ export class InterviewLiveClient {
   /** Pesan teks pembuka — memancing pewawancara menyapa & bertanya duluan. */
   sendKickoff(text: string): void {
     this.session?.sendClientContent({ turns: [{ role: "user", parts: [{ text }] }], turnComplete: true })
+  }
+
+  /** Sinyal eksplisit bahwa giliran bicara kandidat selesai agar AI segera merespon tanpa menunggu silence. */
+  sendTurnComplete(): void {
+    this.session?.sendClientContent({ turnComplete: true })
   }
 
   /** Chunk mic — PCM16 mono 16kHz base64. */

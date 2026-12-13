@@ -1,6 +1,6 @@
 import { Router } from "express"
 import { z } from "zod"
-import { INTERVIEW_CLOSING_PHRASES, INTERVIEW_LIVE_MODEL, INTERVIEW_PERSONAS } from "@dilirik/shared"
+import { INTERVIEW_CLOSING_PHRASES, INTERVIEW_LIVE_MODEL, INTERVIEW_PERSONAS, paginationQuerySchema } from "@dilirik/shared"
 import { requireAuth } from "../middleware/requireAuth"
 import { rateLimit } from "../middleware/rateLimit"
 import { createEphemeralToken } from "../lib/gemini"
@@ -26,7 +26,8 @@ interviewRouter.get("/quota", async (req, res, next) => {
 
 interviewRouter.get("/sessions", async (req, res, next) => {
   try {
-    res.json({ sessions: await interviewService.listInterviewSessions(req.userId!) })
+    const query = paginationQuerySchema.parse(req.query)
+    res.json(await interviewService.listInterviewSessions(req.userId!, query))
   } catch (e) { next(e) }
 })
 

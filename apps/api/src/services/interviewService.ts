@@ -6,8 +6,10 @@ import {
   MAX_CV_CHARS,
   MAX_JOB_CHARS,
   type InterviewPersona,
+  type PaginationQuery,
 } from "@dilirik/shared"
 import { HttpError, notFound } from "../middleware/errorHandler"
+import { pageMeta, toSkipTake } from "../lib/pagination"
 import { consumeInterviewQuota } from "./interviewQuota"
 
 export type TranscriptEntry = { role: "interviewer" | "candidate"; text: string; at: number }
@@ -98,20 +100,44 @@ export async function createInterviewSession(args: {
   })
 }
 
-export async function listInterviewSessions(userId: string) {
-  const sessions = await prisma.interviewSession.findMany({
-    where: { userId },
-    orderBy: { createdAt: "desc" },
-    select: {
-      id: true, status: true, persona: true, language: true, title: true,
-      durationSec: true, createdAt: true, analysisId: true, feedbackJson: true,
-    },
-  })
-  // List ringan: feedbackJson diringkas jadi overallScore saja.
-  return sessions.map(({ feedbackJson, ...s }) => {
-    const fb = feedbackJson as { overallScore?: number } | null
-    return { ...s, overallScore: typeof fb?.overallScore === "number" ? fb.overallScore : null }
-  })
+/**
+ * Rata-rata skor seluruh sesi dihitung di database — tanpa menarik feedbackJson
+ * semua baris hanya untuk satu angka di kartu statistik.
+ */
+async function averageInterviewScore(userId: string): Promise<number | null> {
+  const rows = await prisma.$queryRaw<Array<{ average: number | null }>>`
+    SELECT AVG(("feedbackJson"->>'overallScore')::numeric)::float8 AS average
+    FROM "interview_session"
+    WHERE "userId" = ${userId} AND jsonb_typeof("feedbackJson"->'overallScore') = 'number'
+  `
+  const average = rows[0]?.average
+  return typeof average === "number" ? Math.round(average) : null
+}
+
+export async function listInterviewSessions(userId: string, query: PaginationQuery) {
+  const where = { userId }
+  const [sessions, total, averageScore] = await Promise.all([
+    prisma.interviewSession.findMany({
+      where,
+      orderBy: [{ createdAt: "desc" }, { id: "desc" }],
+      ...toSkipTake(query),
+      select: {
+        id: true, status: true, persona: true, language: true, title: true,
+        durationSec: true, createdAt: true, analysisId: true, feedbackJson: true,
+      },
+    }),
+    prisma.interviewSession.count({ where }),
+    averageInterviewScore(userId),
+  ])
+  return {
+    // List ringan: feedbackJson diringkas jadi overallScore saja.
+    sessions: sessions.map(({ feedbackJson, ...s }) => {
+      const fb = feedbackJson as { overallScore?: number } | null
+      return { ...s, overallScore: typeof fb?.overallScore === "number" ? fb.overallScore : null }
+    }),
+    meta: pageMeta(query, total),
+    stats: { averageScore },
+  }
 }
 
 export async function getInterviewSession(userId: string, id: string) {

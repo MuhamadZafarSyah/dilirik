@@ -186,6 +186,7 @@ export function useInterviewSession(sessionId: string) {
             // Tunggu hingga antrean suara AI di speaker selesai terputar penuh baru un-mute mic
             await playback.waitUntilDrained(10000);
             setInterviewerSpeaking(false);
+            setUserMuted(false); // Kembalikan mic aktif saat giliran user bicara berikutnya
             commitBuffers();
             // Jika frasa penutup terdeteksi & giliran selesai, akhiri sesi setelah audio drained
             if (closingDetectedRef.current && !endingRef.current) {
@@ -229,6 +230,22 @@ export function useInterviewSession(sessionId: string) {
     }
   }, [commitBuffers, endSession, mic, playback, sessionId, setPhaseSafe]);
 
+  // Handler setMuted: jika user me-mute saat sedang live & AI tidak bicara, picu sinyal selesai bicara seketika
+  const handleSetMuted = useCallback((val: boolean) => {
+    setUserMuted(val);
+    if (val && phaseRef.current === "live" && !interviewerSpeaking) {
+      clientRef.current?.sendTurnComplete();
+    }
+  }, [interviewerSpeaking]);
+
+  // Handler finishTurn: tombol cepat "Selesai Menjawab"
+  const finishTurn = useCallback(() => {
+    if (phaseRef.current === "live" && !interviewerSpeaking) {
+      setUserMuted(true);
+      clientRef.current?.sendTurnComplete();
+    }
+  }, [interviewerSpeaking]);
+
   // Cleanup saat unmount — tanpa menyimpan (navigasi keluar ≠ mengakhiri sesi).
   useEffect(() => {
     return () => {
@@ -247,7 +264,8 @@ export function useInterviewSession(sessionId: string) {
     micLevel: mic.micLevel,
     muted: userMuted || interviewerSpeaking,
     userMuted,
-    setMuted: (val: boolean) => setUserMuted(val),
+    setMuted: handleSetMuted,
+    finishTurn,
     volume: playback.volume,
     setVolume: playback.setVolume,
     start,

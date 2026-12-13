@@ -1,12 +1,13 @@
 "use client"
 
 import { useState } from "react"
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
+import { useMutation, useQueryClient } from "@tanstack/react-query"
 import { api, errorMessage } from "@/lib/api"
+import { useJobOptions } from "@/lib/picker-queries"
 import { Button } from "@/components/ui/button"
 import { Card } from "@/components/ui/card"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
-import type { JobOption, Patch, SessionDetail } from "./types"
+import type { Patch, SessionDetail } from "./types"
 
 export function StepJob({ session, patch }: { session: SessionDetail; patch: Patch }) {
   const queryClient = useQueryClient()
@@ -15,13 +16,7 @@ export function StepJob({ session, patch }: { session: SessionDetail; patch: Pat
   const [rawText, setRawText] = useState("")
   const [sourceUrl, setSourceUrl] = useState("")
 
-  const jobsQuery = useQuery({
-    queryKey: ["jobs"],
-    queryFn: async () => {
-      const { data } = await api.get<{ jobs: JobOption[] }>("/api/jobs")
-      return data.jobs
-    },
-  })
+  const jobsQuery = useJobOptions()
   const jobs = jobsQuery.data ?? []
 
   const submitMutation = useMutation({

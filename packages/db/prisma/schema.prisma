@@ -123,7 +123,8 @@ model Cv {
   coverLetters   CoverLetter[]
   searchProfiles JobSearchProfile[]
 
-  @@index([userId])
+  @@index([userId, createdAt])
+  @@index([parentCvId])
   @@map("cv")
 }
 
@@ -139,7 +140,7 @@ model JobPosting {
   applications Application[]
   coverLetters CoverLetter[]
 
-  @@index([userId])
+  @@index([userId, createdAt])
   @@map("job_posting")
 }
 
@@ -172,6 +173,7 @@ model Application {
   analyses    Analysis[]
 
   @@index([userId, status])
+  @@index([userId, updatedAt])
   @@map("application")
 }
 
@@ -193,8 +195,7 @@ model Analysis {
   cv           Cv            @relation(fields: [cvId], references: [id], onDelete: Cascade)
   coverLetters CoverLetter[]
 
-  @@index([userId])
-  @@index([cacheKey])
+  @@index([userId, createdAt])
   @@map("analysis")
 }
 
@@ -216,7 +217,8 @@ model AnalysisSession {
 
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
 
-  @@index([userId, status])
+  @@index([userId, updatedAt])
+  @@index([userId, status, updatedAt])
   @@map("analysis_session")
 }
 
@@ -247,6 +249,7 @@ model InterviewSession {
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@index([userId, status])
+  @@index([userId, createdAt])
   @@map("interview_session")
 }
 
@@ -277,7 +280,7 @@ model CoverLetter {
   analysis     Analysis?    @relation(fields: [analysisId], references: [id], onDelete: SetNull)
   applications Application[]
 
-  @@index([userId])
+  @@index([userId, createdAt])
   @@index([cvId])
   @@index([jobPostingId])
   @@map("cover_letter")
@@ -358,6 +361,7 @@ model DiscoveredJob {
   @@index([postedAt])
   @@index([expiresAt])
   @@index([companyNorm])
+  @@index([indexedAt])
   @@map("discovered_job")
 }
 

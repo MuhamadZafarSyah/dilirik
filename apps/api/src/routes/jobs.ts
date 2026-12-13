@@ -1,5 +1,5 @@
 import { Router } from "express"
-import { createJobSchema } from "@dilirik/shared"
+import { createJobSchema, paginationQuerySchema } from "@dilirik/shared"
 import { requireAuth } from "../middleware/requireAuth"
 import { rateLimit } from "../middleware/rateLimit"
 import * as jobService from "../services/jobService"
@@ -9,7 +9,14 @@ jobsRouter.use(requireAuth)
 
 jobsRouter.get("/", async (req, res, next) => {
   try {
-    res.json({ jobs: await jobService.listJobs(req.userId!) })
+    res.json(await jobService.listJobs(req.userId!, paginationQuerySchema.parse(req.query)))
+  } catch (e) { next(e) }
+})
+
+// Daftar ringan untuk dropdown — harus di atas "/:id"
+jobsRouter.get("/options", async (req, res, next) => {
+  try {
+    res.json({ jobs: await jobService.listJobOptions(req.userId!) })
   } catch (e) { next(e) }
 })
 

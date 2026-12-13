@@ -1,7 +1,12 @@
-import { prisma } from "@dilirik/db"
+import { prisma, type Prisma } from "@dilirik/db"
 import { generateCoverLetter, countWords } from "@dilirik/ai"
-import type { GenerateCoverLetterInput, UpdateCoverLetterInput } from "@dilirik/shared"
+import type {
+  CoverLetterListQuery,
+  GenerateCoverLetterInput,
+  UpdateCoverLetterInput,
+} from "@dilirik/shared"
 import { HttpError } from "../middleware/errorHandler.js"
+import { pageMeta, toSkipTake } from "../lib/pagination.js"
 import { checkCoverLetterEntitlement, consumeCoverLetterQuota } from "./coverLetterQuota.js"
 import { detectLanguage } from "./detectLanguage.js"
 import { generateCoverLetterDocx } from "./docxCoverLetter.js"
@@ -110,16 +115,41 @@ export async function generateCoverLetterService(
   return coverLetter
 }
 
-export async function listCoverLettersService(userId: string) {
-  return prisma.coverLetter.findMany({
-    where: { userId },
-    orderBy: { createdAt: "desc" },
-    include: {
-      cv: { select: { id: true, title: true } },
-      jobPosting: { select: { id: true, parsedJson: true } },
-      analysis: { select: { id: true, matchScore: true } },
-    },
+export async function listCoverLettersService(userId: string, query: CoverLetterListQuery) {
+  const { q, template, language } = query
+  const jsonContains = (key: "jobTitle" | "company"): Prisma.CoverLetterWhereInput => ({
+    jobPosting: { parsedJson: { path: [key], string_contains: q, mode: "insensitive" } },
   })
+  // Filter & pencarian dijalankan di database: dengan pagination, menyaring di
+  // browser hanya akan mencari di halaman yang sedang tampil.
+  const where: Prisma.CoverLetterWhereInput = {
+    userId,
+    ...(template ? { template } : {}),
+    ...(language ? { language } : {}),
+    ...(q
+      ? {
+          OR: [
+            { text: { contains: q, mode: "insensitive" } },
+            jsonContains("jobTitle"),
+            jsonContains("company"),
+          ],
+        }
+      : {}),
+  }
+  const [coverLetters, total] = await Promise.all([
+    prisma.coverLetter.findMany({
+      where,
+      orderBy: [{ createdAt: "desc" }, { id: "desc" }],
+      ...toSkipTake(query),
+      include: {
+        cv: { select: { id: true, title: true } },
+        jobPosting: { select: { id: true, parsedJson: true } },
+        analysis: { select: { id: true, matchScore: true } },
+      },
+    }),
+    prisma.coverLetter.count({ where }),
+  ])
+  return { coverLetters, meta: pageMeta(query, total) }
 }
 
 export async function getCoverLetterByIdService(userId: string, id: string) {
@@ -177,6 +207,7 @@ export async function updateCoverLetterService(
 export async function deleteCoverLetterService(userId: string, id: string) {
   const existing = await prisma.coverLetter.findFirst({
     where: { id, userId },
+    select: { id: true },
   })
 
   if (!existing) {
@@ -187,21 +218,33 @@ export async function deleteCoverLetterService(userId: string, id: string) {
   return { success: true }
 }
 
+/** Ekspor hanya butuh teks & gaya — tanpa rawText CV/lowongan. */
+async function getCoverLetterForExport(userId: string, id: string) {
+  const coverLetter = await prisma.coverLetter.findFirst({
+    where: { id, userId },
+    select: { id: true, text: true, template: true },
+  })
+  if (!coverLetter) {
+    throw new HttpError(404, "COVER_LETTER_NOT_FOUND", "Surat lamaran tidak ditemukan")
+  }
+  return coverLetter
+}
+
 export async function exportCoverLetterTextService(userId: string, id: string) {
-  const coverLetter = await getCoverLetterByIdService(userId, id)
+  const coverLetter = await getCoverLetterForExport(userId, id)
   const filename = `Surat_Lamaran_${coverLetter.id.slice(-6)}.txt`
   return { filename, text: coverLetter.text }
 }
 
 export async function exportCoverLetterDocxService(userId: string, id: string) {
-  const coverLetter = await getCoverLetterByIdService(userId, id)
+  const coverLetter = await getCoverLetterForExport(userId, id)
   const buffer = await generateCoverLetterDocx(coverLetter.text, coverLetter.template ?? "professional")
   const filename = `Surat_Lamaran_${coverLetter.id.slice(-6)}.docx`
   return { filename, buffer }
 }
 
 export async function exportCoverLetterPdfService(userId: string, id: string) {
-  const coverLetter = await getCoverLetterByIdService(userId, id)
+  const coverLetter = await getCoverLetterForExport(userId, id)
   const docxBuffer = await generateCoverLetterDocx(coverLetter.text, coverLetter.template ?? "professional")
   const filename = `Surat_Lamaran_${coverLetter.id.slice(-6)}.pdf`
 

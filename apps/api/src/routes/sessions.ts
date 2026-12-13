@@ -1,5 +1,5 @@
 import { Router } from "express"
-import { updateSessionSchema } from "@dilirik/shared"
+import { sessionListQuerySchema, updateSessionSchema } from "@dilirik/shared"
 import { requireAuth } from "../middleware/requireAuth"
 import * as sessionService from "../services/sessionService"
 
@@ -12,7 +12,7 @@ sessionsRouter.use(requireAuth)
 
 sessionsRouter.get("/", async (req, res, next) => {
   try {
-    res.json({ sessions: await sessionService.listSessions(req.userId!) })
+    res.json(await sessionService.listSessions(req.userId!, sessionListQuerySchema.parse(req.query)))
   } catch (e) { next(e) }
 })
 

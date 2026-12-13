@@ -2,15 +2,16 @@
 
 import { useState } from "react"
 import Link from "next/link"
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
+import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import { motion } from "framer-motion"
 import { FiMic, FiPlus, FiClock, FiAward, FiArrowRight, FiZap, FiTrash2, FiPlay } from "react-icons/fi"
-import { INTERVIEW_PERSONA_LABELS, type InterviewPersona, type InterviewStatus } from "@dilirik/shared"
+import { INTERVIEW_PERSONA_LABELS, type InterviewPersona, type InterviewStatus, type PageMeta } from "@dilirik/shared"
 import { api, errorMessage } from "@/lib/api"
 import { Button } from "@/components/ui/button"
 import { Card, Sticky } from "@/components/ui/card"
 import { ConfirmDialog } from "@/components/ui/confirm-dialog"
 import { EmptyState } from "@/components/ui/empty-state"
+import { Pagination, useClampPage } from "@/components/ui/pagination"
 import { useToast } from "@/components/ui/toast"
 import { useI18n } from "@/lib/i18n"
 import { cn } from "@/lib/utils"
@@ -83,10 +84,21 @@ export default function InterviewListPage() {
   const queryClient = useQueryClient()
   const [sessionToDelete, setSessionToDelete] = useState<InterviewListItem | null>(null)
 
+  const [page, setPage] = useState(1)
   const listQuery = useQuery({
-    queryKey: ["interviews"],
-    queryFn: async () => (await api.get<{ sessions: InterviewListItem[] }>("/api/interview/sessions")).data.sessions,
+    queryKey: ["interviews", "list", page],
+    placeholderData: keepPreviousData,
+    queryFn: async () =>
+      (
+        await api.get<{
+          sessions: InterviewListItem[]
+          meta: PageMeta
+          stats: { averageScore: number | null }
+        }>("/api/interview/sessions", { params: { page } })
+      ).data,
   })
+  const meta = listQuery.data?.meta
+  useClampPage(page, setPage, meta)
   const quotaQuery = useQuery({
     queryKey: ["interview-quota"],
     queryFn: async () => (await api.get<InterviewQuota>("/api/interview/quota")).data,
@@ -104,15 +116,13 @@ export default function InterviewListPage() {
     onError: (err) => toast(errorMessage(err), "error"),
   })
 
-  const sessions = listQuery.data ?? []
+  const sessions = listQuery.data?.sessions ?? []
   const quota = quotaQuery.data
   const quotaHabis = quota ? quota.remaining !== null && quota.remaining <= 0 : false
 
-  // Stats calculation
-  const completedSessions = sessions.filter((s) => s.overallScore !== null)
-  const avgScore = completedSessions.length > 0
-    ? Math.round(completedSessions.reduce((acc, curr) => acc + (curr.overallScore ?? 0), 0) / completedSessions.length)
-    : null
+  // Statistik seluruh riwayat (bukan hanya halaman ini) datang dari server
+  const totalSessions = meta?.total ?? 0
+  const avgScore = listQuery.data?.stats.averageScore ?? null
 
   return (
     <motion.div
@@ -174,7 +184,7 @@ export default function InterviewListPage() {
         <motion.div variants={itemVariants} className="grid gap-4 grid-cols-2 sm:grid-cols-3">
           <Card tape="yellow" pin className="p-4 text-center space-y-1">
             <span className="label text-muted text-[10px] uppercase font-bold">Total Latihan</span>
-            <p className="hand text-4xl font-bold text-ink">{sessions.length}</p>
+            <p className="hand text-4xl font-bold text-ink">{totalSessions}</p>
           </Card>
           <Card tape="blue" className="p-4 text-center space-y-1">
             <span className="label text-muted text-[10px] uppercase font-bold">Rata-Rata Skor</span>
@@ -314,6 +324,7 @@ export default function InterviewListPage() {
               )
             })}
           </div>
+          <Pagination meta={meta} onPageChange={setPage} disabled={listQuery.isFetching} lang={lang} />
         </motion.div>
       )}
 

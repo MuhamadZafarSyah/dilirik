@@ -26,9 +26,9 @@ function disabledError(): HttpError {
   return new HttpError(503, "PREVIEW_UNAVAILABLE", "Preview desain belum aktif — GOTENBERG_URL belum dikonfigurasi")
 }
 
-/** PDF preview file desain ASLI milik CV (ownership dicek via cvService.getCv). */
+/** PDF preview file desain ASLI milik CV (ownership dicek via cvService.getCvFileInfo). */
 export async function getOriginalPdfPreview(userId: string, cvId: string): Promise<Buffer> {
-  const cv = await cvService.getCv(userId, cvId)
+  const cv = await cvService.getCvFileInfo(userId, cvId)
   if (!cv.fileKey) {
     throw new HttpError(404, "NO_FILE", "CV ini tidak punya file desain asli (dibuat via paste teks)")
   }
@@ -60,7 +60,7 @@ export async function getRevisedPdfPreview(
   replacements: DocxReplacement[],
   options?: { highlight?: boolean },
 ): Promise<{ pdf: Buffer; appliedCount: number; skippedCount: number }> {
-  const cv = await cvService.getCv(userId, cvId)
+  const cv = await cvService.getCvFileInfo(userId, cvId)
   if (!cv.fileKey?.toLowerCase().endsWith(".docx")) {
     throw new HttpError(400, "NOT_DOCX", "Preview revisi desain hanya tersedia untuk CV sumber .docx")
   }

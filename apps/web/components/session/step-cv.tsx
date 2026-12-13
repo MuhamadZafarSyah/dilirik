@@ -1,12 +1,13 @@
 "use client"
 
 import { useState } from "react"
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
+import { useMutation, useQueryClient } from "@tanstack/react-query"
 import { api, errorMessage } from "@/lib/api"
+import { useCvOptions } from "@/lib/picker-queries"
 import { Button } from "@/components/ui/button"
 import { Card } from "@/components/ui/card"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
-import type { CvOption, Patch } from "./types"
+import type { Patch } from "./types"
 
 export function StepCv({ patch }: { patch: Patch }) {
   const queryClient = useQueryClient()
@@ -17,13 +18,7 @@ export function StepCv({ patch }: { patch: Patch }) {
   const [file, setFile] = useState<File | null>(null)
   const [isDragging, setIsDragging] = useState(false)
 
-  const cvsQuery = useQuery({
-    queryKey: ["cvs"],
-    queryFn: async () => {
-      const { data } = await api.get<{ cvs: CvOption[] }>("/api/cv")
-      return data.cvs
-    },
-  })
+  const cvsQuery = useCvOptions()
   const cvs = cvsQuery.data ?? []
   // Derived (tanpa effect): kalau belum punya CV sama sekali, tab "pilih" tidak berguna → arahkan ke upload.
   const effectiveTab = cvsQuery.data && cvs.length === 0 && tab === "pilih" ? "upload" : tab

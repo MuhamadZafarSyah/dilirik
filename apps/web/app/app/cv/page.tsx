@@ -3,14 +3,16 @@
 import { useState } from "react"
 import Link from "next/link"
 import { motion } from "framer-motion"
-import { FiFileText, FiPlus, FiZap, FiSearch, FiArrowRight, FiTrash2 } from "react-icons/fi"
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
+import { FiFileText, FiPlus, FiZap, FiArrowRight, FiTrash2 } from "react-icons/fi"
+import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
+import type { PageMeta } from "@dilirik/shared"
 import { api, errorMessage } from "@/lib/api"
 import { Skeleton } from "boneyard-js/react"
 import { Polaroid } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
 import { ConfirmDialog } from "@/components/ui/confirm-dialog"
 import { EmptyState } from "@/components/ui/empty-state"
+import { Pagination, useClampPage } from "@/components/ui/pagination"
 import { useToast } from "@/components/ui/toast"
 import { useI18n } from "@/lib/i18n"
 
@@ -37,17 +39,23 @@ export default function CvListPage() {
   const { t } = useI18n()
   const { toast } = useToast()
   const queryClient = useQueryClient()
-  const [search, setSearch] = useState("")
   const [cvToDelete, setCvToDelete] = useState<CvItem | null>(null)
 
+  const [page, setPage] = useState(1)
+
   const cvsQuery = useQuery({
-    queryKey: ["cvs"],
+    queryKey: ["cvs", "list", page],
+    placeholderData: keepPreviousData,
     queryFn: async () => {
-      const { data } = await api.get<{ cvs: CvItem[] }>("/api/cv")
-      return data.cvs
+      const { data } = await api.get<{ cvs: CvItem[]; meta: PageMeta }>("/api/cv", {
+        params: { page },
+      })
+      return data
     },
   })
-  const cvs = cvsQuery.data ?? (cvsQuery.isError ? [] : null)
+  const cvs = cvsQuery.data?.cvs ?? (cvsQuery.isError ? [] : null)
+  const meta = cvsQuery.data?.meta
+  useClampPage(page, setPage, meta)
 
   const deleteMutation = useMutation({
     mutationFn: async (id: string) => {
@@ -62,9 +70,6 @@ export default function CvListPage() {
 
   const roots = cvs?.filter((cv) => !cv.parentCvId) ?? []
   const versionsOf = (rootId: string) => cvs?.filter((cv) => cv.parentCvId === rootId) ?? []
-  const filteredRoots = roots.filter((cv) =>
-    cv.title.toLowerCase().includes(search.toLowerCase())
-  )
 
   return (
     <motion.div
@@ -100,18 +105,15 @@ export default function CvListPage() {
                 ctaHref="/app/cv/new"
               />
             </motion.div>
-          ) : filteredRoots.length === 0 ? (
-            <motion.div variants={itemVariants} className="text-center py-12">
-              <p className="scrawl text-muted text-2xl">CV yang kamu cari tidak ditemukan</p>
-            </motion.div>
           ) : (
             <motion.div
+              key={meta?.page}
               variants={containerVariants}
               initial="hidden"
               animate="visible"
               className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3"
             >
-              {filteredRoots.map((cv, i) => {
+              {roots.map((cv, i) => {
                 const versions = versionsOf(cv.id)
                 const tapeColor = i % 3 === 0 ? "yellow" : i % 3 === 1 ? "blue" : "red"
                 return (
@@ -164,7 +166,6 @@ export default function CvListPage() {
                         </Link>
                         <div className="flex items-center gap-1.5 shrink-0">
                           <Button
-                            size="sm"
                             variant="ghost"
                             icon={<FiTrash2 />}
                             onClick={() => setCvToDelete(cv)}
@@ -189,6 +190,8 @@ export default function CvListPage() {
         ) : null}
       </Skeleton>
 
+      <Pagination meta={meta} onPageChange={setPage} disabled={cvsQuery.isFetching} />
+
       {/* Konfirmasi Hapus Master CV */}
       <ConfirmDialog
         open={cvToDelete !== null}
@@ -203,7 +206,7 @@ export default function CvListPage() {
         }
         confirmLabel="Ya, hapus CV"
         onConfirm={async () => {
-          if (cvToDelete) await deleteMutation.mutateAsync(cvToDelete.id).catch(() => {})
+          if (cvToDelete) await deleteMutation.mutateAsync(cvToDelete.id).catch(() => { })
         }}
       />
     </motion.div>

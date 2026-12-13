@@ -15,8 +15,6 @@ export type SessionDetail = {
 }
 
 export type Patch = (input: Record<string, unknown>) => Promise<void>
-export type CvOption = { id: string; title: string; version: number }
-export type JobOption = { id: string; parsedJson: JobParsed }
 export type CvFull = {
   id: string
   title: string

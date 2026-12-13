@@ -1,8 +1,8 @@
 import { prisma, type Application } from "@dilirik/db"
 import type { ApplicationStatus, UpdateApplicationInput } from "@dilirik/shared"
 import { notFound } from "../middleware/errorHandler"
-import { getCv } from "./cvService"
-import { getJob } from "./jobService"
+import { assertOwnedCv } from "./cvService"
+import { assertOwnedJob } from "./jobService"
 
 /** Buat lamaran (Flow D) — otomatis membawa matchScore dari analisis bila ada. */
 export async function createApplication(args: {
@@ -11,12 +11,16 @@ export async function createApplication(args: {
   jobPostingId: string
   analysisId?: string
 }): Promise<Application> {
-  await Promise.all([getCv(args.userId, args.cvId), getJob(args.userId, args.jobPostingId)])
+  await Promise.all([
+    assertOwnedCv(args.userId, args.cvId),
+    assertOwnedJob(args.userId, args.jobPostingId),
+  ])
 
   let matchScore: number | null = null
   if (args.analysisId) {
     const analysis = await prisma.analysis.findFirst({
       where: { id: args.analysisId, userId: args.userId },
+      select: { matchScore: true },
     })
     matchScore = analysis?.matchScore ?? null
   }
@@ -64,12 +68,17 @@ export async function getApplication(userId: string, id: string) {
   return application
 }
 
+async function assertOwnedApplication(userId: string, id: string) {
+  const found = await prisma.application.findFirst({ where: { id, userId }, select: { id: true } })
+  if (!found) throw notFound("Lamaran")
+}
+
 export async function updateApplication(
   userId: string,
   id: string,
   input: UpdateApplicationInput,
 ) {
-  await getApplication(userId, id)
+  await assertOwnedApplication(userId, id)
   return prisma.application.update({
     where: { id },
     data: {
@@ -83,6 +92,6 @@ export async function updateApplication(
 }
 
 export async function deleteApplication(userId: string, id: string) {
-  await getApplication(userId, id)
+  await assertOwnedApplication(userId, id)
   await prisma.application.delete({ where: { id } })
 }

@@ -1,5 +1,9 @@
 import { Router } from "express"
-import { generateCoverLetterSchema, updateCoverLetterSchema } from "@dilirik/shared"
+import {
+  coverLetterListQuerySchema,
+  generateCoverLetterSchema,
+  updateCoverLetterSchema,
+} from "@dilirik/shared"
 import { requireAuth } from "../middleware/requireAuth.js"
 import { rateLimit } from "../middleware/rateLimit.js"
 import { checkCoverLetterEntitlement } from "../services/coverLetterQuota.js"
@@ -50,8 +54,8 @@ coverLetterRouter.post(
 // List all cover letters
 coverLetterRouter.get("/", async (req, res, next) => {
   try {
-    const coverLetters = await listCoverLettersService(req.userId!)
-    res.json({ coverLetters })
+    const query = coverLetterListQuerySchema.parse(req.query)
+    res.json(await listCoverLettersService(req.userId!, query))
   } catch (e) {
     next(e)
   }

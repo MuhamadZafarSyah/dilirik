@@ -3,7 +3,7 @@
 import { Suspense, useEffect, useState } from "react"
 import Link from "next/link"
 import { useRouter, useSearchParams } from "next/navigation"
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
+import { useMutation, useQueryClient } from "@tanstack/react-query"
 import { motion, AnimatePresence } from "framer-motion"
 import {
   FiArrowLeft,
@@ -18,14 +18,12 @@ import {
 } from "react-icons/fi"
 import { INTERVIEW_PERSONAS, INTERVIEW_PERSONA_LABELS, type InterviewPersona } from "@dilirik/shared"
 import { api, errorMessage } from "@/lib/api"
+import { useCvOptions, useJobOptions } from "@/lib/picker-queries"
 import { Button } from "@/components/ui/button"
 import { Card, Sticky } from "@/components/ui/card"
 import { EmptyState } from "@/components/ui/empty-state"
 import { useI18n } from "@/lib/i18n"
 import { cn } from "@/lib/utils"
-
-type CvItem = { id: string; title: string; version: number; language: string }
-type JobItem = { id: string; parsedJson: { jobTitle?: string; company?: string } | null; rawText: string }
 
 const DIFFICULTY_MAP: Record<InterviewPersona, { level: string; color: string; badge: string }> = {
   SANTAI: { level: "⭐ Level 1 — Suportif", color: "border-green/60 bg-green/10 text-green", badge: "EASY" },
@@ -82,14 +80,8 @@ function NewInterviewForm() {
   const [interviewLang, setInterviewLang] = useState<"id" | "en">(lang)
   const [error, setError] = useState<string | null>(null)
 
-  const cvsQuery = useQuery({
-    queryKey: ["cvs"],
-    queryFn: async () => (await api.get<{ cvs: CvItem[] }>("/api/cv")).data.cvs,
-  })
-  const jobsQuery = useQuery({
-    queryKey: ["jobs"],
-    queryFn: async () => (await api.get<{ jobs: JobItem[] }>("/api/jobs")).data.jobs,
-  })
+  const cvsQuery = useCvOptions()
+  const jobsQuery = useJobOptions()
 
   useEffect(() => {
     if (cvId && cvsQuery.data && !cvsQuery.data.some((cv) => cv.id === cvId)) setCvId(null)
@@ -123,7 +115,7 @@ function NewInterviewForm() {
   const selectedCv = cvs.find((c) => c.id === cvId)
   const selectedJob = jobs.find((j) => j.id === jobId)
   const selectedJobTitle = selectedJob
-    ? selectedJob.parsedJson?.jobTitle || selectedJob.rawText.slice(0, 40)
+    ? selectedJob.parsedJson?.jobTitle || (lang === "id" ? "Lowongan tanpa judul" : "Untitled job")
     : lang === "id"
     ? "Arena Umum (HR General)"
     : "General HR Arena"
@@ -367,7 +359,7 @@ function NewInterviewForm() {
                   {/* Saved Jobs List */}
                   {jobs.map((job) => {
                     const selected = jobId === job.id
-                    const title = job.parsedJson?.jobTitle || job.rawText.slice(0, 45)
+                    const title = job.parsedJson?.jobTitle || (lang === "id" ? "Lowongan tanpa judul" : "Untitled job")
                     const company = job.parsedJson?.company
                     return (
                       <motion.button

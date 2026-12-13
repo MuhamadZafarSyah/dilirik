@@ -651,47 +651,55 @@ export async function searchJobs(
     select: { id: true },
   })
 
-  const topPicks: JobMatchDto[] = []
-  const otherCandidates: JobMatchDto[] = []
-  let rank = 0
+  const selected: Array<{ candidate: ScoredCandidate; isTopPick: boolean; position: number }> = []
+  let otherCount = 0
 
   for (const [position, candidate] of scored
     .slice(0, DISCOVERY_CURATION_INPUT + DISCOVERY_OTHER_CANDIDATES)
     .entries()) {
-    const candidateIndex = position + 1
-    const isTopPick = topIndexes.includes(candidateIndex)
-    const pick = pickByIndex.get(candidateIndex)
+    const isTopPick = topIndexes.includes(position + 1)
+    if (!isTopPick && otherCount >= DISCOVERY_OTHER_CANDIDATES) continue
+    if (!isTopPick) otherCount++
+    selected.push({ candidate, isTopPick, position })
+  }
 
-    if (!isTopPick && otherCandidates.length >= DISCOVERY_OTHER_CANDIDATES) continue
-
-    rank++
-    const match = await prisma.jobMatch.create({
-      data: {
+  // Satu INSERT untuk semua hasil, bukan satu round-trip per lowongan.
+  const createdMatches = await prisma.jobMatch.createManyAndReturn({
+    data: selected.map(({ candidate, isTopPick, position }, index) => {
+      const pick = pickByIndex.get(position + 1)
+      return {
         userId,
         runId: run.id,
         discoveredJobId: candidate.row.id,
-        rank,
+        rank: index + 1,
         isTopPick,
         estimatedScore: candidate.score,
         reasonText: pick?.reasonText ?? null,
         cautionText: pick?.cautionText ?? null,
         matchedSkillsJson: candidate.matchedSkills,
         missingSkillsJson: candidate.missingSkills,
-      },
-      select: {
-        id: true,
-        rank: true,
-        isTopPick: true,
-        estimatedScore: true,
-        reasonText: true,
-        cautionText: true,
-        matchedSkillsJson: true,
-        missingSkillsJson: true,
-        status: true,
-      },
-    })
+      }
+    }),
+    select: {
+      id: true,
+      discoveredJobId: true,
+      rank: true,
+      isTopPick: true,
+      estimatedScore: true,
+      reasonText: true,
+      cautionText: true,
+      matchedSkillsJson: true,
+      missingSkillsJson: true,
+      status: true,
+    },
+  })
+  // Urutan RETURNING tidak dijamin — cocokkan lewat discoveredJobId.
+  const matchByJobId = new Map(createdMatches.map((match) => [match.discoveredJobId, match]))
 
-    const dto = toJobMatchDto(match, candidate.row)
+  const topPicks: JobMatchDto[] = []
+  const otherCandidates: JobMatchDto[] = []
+  for (const { candidate, isTopPick } of selected) {
+    const dto = toJobMatchDto(matchByJobId.get(candidate.row.id)!, candidate.row)
     if (isTopPick) topPicks.push(dto)
     else otherCandidates.push(dto)
   }
@@ -724,6 +732,15 @@ export async function listRuns(userId: string): Promise<DiscoveryRunListItemDto[
     where: { userId },
     orderBy: { createdAt: "desc" },
     take: 20,
+    select: {
+      id: true,
+      cvId: true,
+      status: true,
+      candidateCount: true,
+      curatedCount: true,
+      indexAgeHours: true,
+      createdAt: true,
+    },
   })
   return runs.map((run) => ({
     id: run.id,
