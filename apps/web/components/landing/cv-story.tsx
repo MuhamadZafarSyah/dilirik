@@ -46,6 +46,19 @@ function useIsDesktop() {
   )
 }
 
+function TimelineSegment({ filled, className }: { filled: boolean; className: string }) {
+  return (
+    <span aria-hidden className={cn("absolute left-[7px] h-dvh w-0.5 bg-line", className)}>
+      <span
+        className={cn(
+          "block h-full origin-top bg-pen transition-transform duration-500 ease-out [transition-delay:inherit] motion-reduce:transition-none",
+          filled ? "scale-y-100" : "scale-y-0"
+        )}
+      />
+    </span>
+  )
+}
+
 /**
  * Scrollytelling: satu CV contoh diproses lima tahap. Panggungnya sticky,
  * teksnya mengalir normal, jadi tanpa animasi pun ceritanya tetap terbaca.
@@ -137,22 +150,33 @@ export function CvStory() {
           {steps.map((step, index) => (
             <li
               key={step.title}
-              className="flex min-h-[62dvh] items-start pt-10 last:min-h-[48dvh] lg:min-h-[85dvh] lg:items-center lg:pt-0 lg:last:min-h-[calc(100dvh-4rem)]"
+              className="flex min-h-[62dvh] items-start overflow-y-clip pt-10 last:min-h-[48dvh] lg:min-h-[85dvh] lg:items-center lg:pt-0 lg:last:min-h-[calc(100dvh-4rem)]"
             >
-              <motion.div
-                viewport={{ margin }}
-                onViewportEnter={() => setActive(index)}
-                className={cn("transition-opacity duration-500", active !== index && "lg:opacity-60")}
-              >
-                <SplitText
-                  as="h3"
-                  effect="rise"
-                  text={step.title}
-                  className="text-2xl leading-tight font-extrabold tracking-tight sm:text-3xl"
+              <motion.div viewport={{ margin }} onViewportEnter={() => setActive(index)} className="relative pl-9">
+                {/* Garis waktu: tiap langkah menggambar separuh atas dan bawahnya, dipotong di batas <li>. */}
+                {index > 0 && (
+                  <TimelineSegment filled={active >= index} className="bottom-[calc(100%-1rem)] delay-300" />
+                )}
+                {index < steps.length - 1 && <TimelineSegment filled={active > index} className="top-4" />}
+                <span
+                  aria-hidden
+                  className={cn(
+                    "absolute top-2 left-0 size-4 rounded-full border-2 transition-[background-color,border-color,transform] duration-300 motion-reduce:transition-none sm:top-2.5",
+                    active >= index ? "border-pen bg-pen" : "border-line bg-paper",
+                    active === index && "scale-125 delay-500"
+                  )}
                 />
-                <Reveal delay={200}>
-                  <p className="mt-3 max-w-[30rem] text-base leading-relaxed text-ink/80 sm:text-lg">{step.body}</p>
-                </Reveal>
+                <div className={cn("transition-opacity duration-500", active !== index && "lg:opacity-60")}>
+                  <SplitText
+                    as="h3"
+                    effect="rise"
+                    text={step.title}
+                    className="text-2xl leading-tight font-extrabold tracking-tight sm:text-3xl"
+                  />
+                  <Reveal delay={200}>
+                    <p className="mt-3 max-w-[30rem] text-base leading-relaxed text-ink/80 sm:text-lg">{step.body}</p>
+                  </Reveal>
+                </div>
               </motion.div>
             </li>
           ))}

@@ -73,10 +73,10 @@ function SoundBars({ speaking, tone, flip }: { speaking: boolean; tone: string; 
           transition={
             speaking
               ? {
-                  duration: 0.75 + i * 0.13,
-                  repeat: Infinity,
-                  ease: "easeInOut",
-                }
+                duration: 0.75 + i * 0.13,
+                repeat: Infinity,
+                ease: "easeInOut",
+              }
               : { duration: 0.25 }
           }
           className={cn("h-full w-1.5 rounded-sm transition-colors duration-300 sm:w-2", speaking ? tone : "bg-ink/25")}
@@ -395,7 +395,6 @@ export function InterviewDemo() {
             <InterviewRoom />
           </Reveal>
           <figcaption className="mt-3 text-sm text-ink/75">
-            Demo tanpa suara dengan percakapan contoh
             <span className="sr-only">
               {": "}
               {interviewTurns

@@ -384,12 +384,12 @@ textarea:focus-visible:not(.outline-none) {
   --split-time: 0.45s;
   --split-step: 95ms;
 }
-[data-shown="false"] > .split-word > .split-unit {
+[data-shown="false"] .split-unit {
   opacity: var(--split-opacity);
   transform: var(--split-from);
   filter: var(--split-blur);
 }
-[data-shown="true"] > .split-word > .split-unit {
+[data-shown="true"] .split-unit {
   transition-property: opacity, transform, filter;
   transition-duration: var(--split-time);
   transition-timing-function: var(--split-ease);
@@ -446,7 +446,7 @@ textarea:focus-visible:not(.outline-none) {
 
 /* Pembuka hero, sekali saat halaman dimuat: judul, kertas, stabilo, lalu nilainya. */
 @media (prefers-reduced-motion: no-preference) {
-  [data-load] > .split-word > .split-unit {
+  [data-load] .split-unit {
     animation: split-load var(--split-time) var(--split-ease) calc(var(--i) * var(--split-step)) backwards;
   }
   .load-fade {

@@ -212,9 +212,7 @@ export function CoverLetterDemo() {
           <Reveal>
             <CoverLetterRoom />
           </Reveal>
-          <figcaption className="mt-3 text-sm text-ink/75">
-            Demo dengan surat contoh, bukan hasil AI langsung
-          </figcaption>
+
         </figure>
       </div>
     </section>

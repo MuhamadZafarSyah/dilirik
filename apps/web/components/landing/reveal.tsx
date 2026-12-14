@@ -60,9 +60,12 @@ export function SplitText({
   by = "word",
   onLoad = false,
   id,
+  marks,
   className,
 }: {
   as?: "h1" | "h2" | "h3"
+  /** Membungkus deretan kata (indeks mulai 0) dengan hiasan, di luar area potong animasi. */
+  marks?: ReadonlyArray<{ from: number; count: number; render: (words: ReactNode) => ReactNode }>
   text: string
   effect: "rise" | "focus" | "flip" | "float" | "speak" | "stamp"
   by?: "word" | "char"
@@ -84,9 +87,9 @@ export function SplitText({
       aria-label={by === "char" ? text : undefined}
       className={className}
     >
-      {words.map((word, w) => (
-        <Fragment key={w}>
-          <span aria-hidden={by === "char" || undefined} className="split-word">
+      {(() => {
+        const rendered = words.map((word, w) => (
+          <span key={w} aria-hidden={by === "char" || undefined} className="split-word">
             {by === "char" ? (
               [...word].map((char, c) => (
                 <span key={c} className="split-unit" style={indexStyle(index++)}>
@@ -99,9 +102,18 @@ export function SplitText({
               </span>
             )}
           </span>
-          {w < words.length - 1 && " "}
-        </Fragment>
-      ))}
+        ))
+        const out: ReactNode[] = []
+        for (let w = 0; w < words.length;) {
+          const mark = marks?.find((m) => m.from === w)
+          const count = mark?.count ?? 1
+          const group = rendered.slice(w, w + count).flatMap((node, i) => (i ? [" ", node] : [node]))
+          out.push(<Fragment key={w}>{mark ? mark.render(group) : group}</Fragment>)
+          w += count
+          if (w < words.length) out.push(" ")
+        }
+        return out
+      })()}
     </Tag>
   )
 }
