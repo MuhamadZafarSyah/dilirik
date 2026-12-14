@@ -17,3 +17,5 @@ apps/web/skills-lock.json
 posthog-setup-report.md
 */tsconfig.tsbuildinfo
 .vercel
+brag-output/
+CLAUDE.md

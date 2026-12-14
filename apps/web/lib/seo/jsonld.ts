@@ -7,6 +7,7 @@ import {
 	siteUrl,
 	socialProfiles,
 } from "@/lib/site"
+import { faqItems } from "@/lib/seo/faq"
 
 /**
  * Builder JSON-LD murni — tidak ada JSX di berkas ini, sehingga bisa diuji unit
@@ -85,29 +86,10 @@ export function softwareApplicationJsonLd(): JsonLdObject {
  * FAQPage Schema untuk hasil pencarian Google (Rich Snippet Accordion).
  */
 export function faqJsonLd(): JsonLdObject {
-	const faqs = [
-		{
-			q: "Apa itu Dilirik?",
-			a: "Dilirik (dilirik.tech) adalah platform AI analisis kecocokan CV ATS dan pembuat surat lamaran kerja (cover letter) otomatis yang disesuaikan khusus dengan kualifikasi lowongan kerja.",
-		},
-		{
-			q: "Apakah layanan analisis CV di Dilirik gratis?",
-			a: "Ya, Dilirik menyediakan kuota analisis CV dan pembuatan surat lamaran AI secara gratis setiap bulannya tanpa memerlukan kartu kredit.",
-		},
-		{
-			q: "Bagaimana cara kerja analisis kecocokan CV ATS di Dilirik?",
-			a: "Dilirik membandingkan teks CV Anda dengan deskripsi pekerjaan yang ditargetkan, mengidentifikasi kata kunci yang hilang (gap analysis), dan memberikan saran konkret tanpa mengarang data.",
-		},
-		{
-			q: "Apakah Dilirik mendukung format CV PDF dan Word?",
-			a: "Ya, Anda bisa mengunggah file CV berformat PDF atau DOCX. Dilirik akan mengekstrak teksnya dan melakukan analisis kecocokan secara instan.",
-		},
-	]
-
 	return compact({
 		"@context": "https://schema.org",
 		"@type": "FAQPage",
-		mainEntity: faqs.map((faq) => ({
+		mainEntity: faqItems.map((faq) => ({
 			"@type": "Question",
 			name: faq.q,
 			acceptedAnswer: {
