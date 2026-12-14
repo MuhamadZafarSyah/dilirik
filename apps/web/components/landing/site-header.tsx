@@ -8,7 +8,7 @@ import { LoginLink, PrimaryCta } from "./cta"
 
 const links = [
   { href: "#cara-kerja", label: "Cara kerja" },
-  { href: "#skor", label: "Skor" },
+  { href: "#surat-lamaran", label: "Surat lamaran" },
   { href: "#interview", label: "Latihan interview" },
   { href: "/pricing", label: "Harga" },
 ]

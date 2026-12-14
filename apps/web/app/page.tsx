@@ -8,11 +8,11 @@ import {
   DEFAULT_INTERVIEW_QUOTA,
 } from "@dilirik/shared"
 import { Closing } from "@/components/landing/closing"
+import { CoverLetterDemo } from "@/components/landing/cover-letter-demo"
 import { CvStory } from "@/components/landing/cv-story"
 import { Hero } from "@/components/landing/hero"
 import { InterviewDemo } from "@/components/landing/interview-demo"
 import { Reveal, ScrollFill, SplitText } from "@/components/landing/reveal"
-import { ScoreCalculator } from "@/components/landing/score-calculator"
 import { SiteHeader } from "@/components/landing/site-header"
 import { SmoothScroll } from "@/components/landing/smooth-scroll"
 import { TrackerDemo } from "@/components/landing/tracker-demo"
@@ -45,7 +45,7 @@ export default function LandingPage() {
       <main id="isi">
         <Hero />
         <CvStory />
-        <ScoreCalculator />
+        <CoverLetterDemo />
         <TrackerDemo />
         <InterviewDemo />
 

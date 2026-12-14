@@ -427,26 +427,6 @@ textarea:focus-visible:not(.outline-none) {
   --i: 5;
 }
 
-/* Digit meteran: tinggi jendelanya satu baris, kolom 0-9 digeser per 10%. */
-.rolling-number {
-  display: inline-flex;
-  line-height: 1;
-  margin-block: -0.1em;
-}
-.rolling-digit {
-  height: 1em;
-  overflow-x: visible;
-  overflow-y: clip;
-}
-.rolling-digit > span {
-  display: block;
-  transition: transform 0.9s cubic-bezier(0.16, 1, 0.3, 1);
-}
-.rolling-digit > span > span {
-  display: block;
-  height: 1em;
-}
-
 /* Jawaban FAQ membuka halus; peramban lama langsung terbuka. */
 @supports (interpolate-size: allow-keywords) {
   .faq-item {

@@ -1,6 +1,5 @@
 import { describe, expect, it } from "vitest"
-import { fireEvent, render, screen } from "@testing-library/react"
-import { ScoreCalculator } from "@/components/landing/score-calculator"
+import { letterTokens, sampleLetters } from "@/components/landing/cover-letter-demo"
 import { interviewTurns, nextTalkStep } from "@/components/landing/interview-demo"
 import { sampleRequirements, sampleScore, scoreAfter, scoreBefore } from "@/components/landing/sample"
 import { faqItems } from "@/lib/seo/faq"
@@ -13,19 +12,18 @@ describe("skor contoh di landing", () => {
     expect(sampleScore(new Set(sampleRequirements.map((r) => r.id))).score).toBe(100)
     expect(sampleScore(new Set()).score).toBe(0)
   })
-
-  it("berubah saat syarat dicentang", () => {
-    render(<ScoreCalculator />)
-    expect(screen.getByRole("status").textContent).toContain("54")
-    fireEvent.click(screen.getByRole("checkbox", { name: /analisis performa konten/i }))
-    expect(screen.getByRole("status").textContent).toContain("77")
-  })
 })
 
 describe("FAQ landing", () => {
   it("sama persis dengan structured data", () => {
     const entities = faqJsonLd().mainEntity as Array<{ name: string; acceptedAnswer: { text: string } }>
     expect(entities.map((e) => ({ q: e.name, a: e.acceptedAnswer.text }))).toEqual(faqItems)
+  })
+})
+
+describe("demo surat lamaran", () => {
+  it("mengetik surat sampai utuh tanpa merusak baris baru", () => {
+    for (const letter of Object.values(sampleLetters)) expect(letterTokens(letter).join("")).toBe(letter)
   })
 })
 

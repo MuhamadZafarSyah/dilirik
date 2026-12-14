@@ -1,13 +1,13 @@
 "use client"
 
-import { Fragment, useEffect, useRef, useState, type CSSProperties, type PointerEvent, type ReactNode } from "react"
+import { Fragment, useEffect, useRef, type CSSProperties, type PointerEvent, type ReactNode } from "react"
 import { motion, useMotionValue, useScroll, useSpring, useTransform, type MotionValue } from "framer-motion"
 import { cn } from "@/lib/utils"
 import { MarkerInView } from "./pen"
 
 /*
  * Gerak landing, polanya merujuk React Bits (SplitText, BlurText, ScrollFloat,
- * ScrollReveal, Counter, Magnet) dan ditulis ulang dengan CSS + framer-motion.
+ * ScrollReveal, Magnet) dan ditulis ulang dengan CSS + framer-motion.
  * HTML dari server selalu tampil utuh. Elemen baru disembunyikan setelah
  * hidrasi, dan hanya kalau masih di bawah layar, jadi tanpa JavaScript atau
  * dengan reduced motion tidak ada teks yang hilang.
@@ -127,46 +127,6 @@ export function Reveal({
     >
       {children}
     </div>
-  )
-}
-
-const digits = Array.from({ length: 10 }, (_, digit) => digit)
-
-/** Angka yang tiap digitnya bergulir seperti meteran. Pembaca layar mendapat angka biasa. */
-export function RollingNumber({ value, className }: { value: number; className?: string }) {
-  const ref = useRef<HTMLSpanElement>(null)
-  const [zeroed, setZeroed] = useState(false)
-
-  useEffect(() => {
-    if (!ref.current) return
-    return revealOnce(
-      ref.current,
-      () => setZeroed(true),
-      () => setZeroed(false)
-    )
-  }, [])
-
-  const places = String(value)
-  return (
-    <span ref={ref} className={cn("block", className)}>
-      <span className="sr-only">{value}</span>
-      <span aria-hidden className="rolling-number">
-        {[...places].map((digit, i) => (
-          // Kunci dihitung dari kanan supaya kolom satuan tetap sama saat digit bertambah.
-          <span key={places.length - i} className="rolling-digit">
-            <span
-              style={{
-                transform: `translateY(${zeroed ? 0 : Number(digit) * -10}%)`,
-              }}
-            >
-              {digits.map((n) => (
-                <span key={n}>{n}</span>
-              ))}
-            </span>
-          </span>
-        ))}
-      </span>
-    </span>
   )
 }
 
