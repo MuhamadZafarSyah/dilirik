@@ -7,6 +7,7 @@ import { FiArrowLeft, FiZap, FiTrash2, FiGlobe, FiCheckCircle, FiStar, FiFileTex
 import type { JobParsed } from "@dilirik/shared"
 import { api } from "@/lib/api"
 import { Button } from "@/components/ui/button"
+import { AddToTrackerButton } from "@/components/applications/add-to-tracker-button"
 import { Card } from "@/components/ui/card"
 import { ConfirmDialog } from "@/components/ui/confirm-dialog"
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs"
@@ -70,9 +71,11 @@ export default function JobDetailPage({ params }: { params: Promise<{ id: string
         <div className="flex items-center gap-2.5">
           <Link href={`/app/analyze?jobId=${job.id}`}>
             <Button variant="danger" icon={<FiZap />} tape="red">
-              ⚡ Analisis dengan CV-ku
+              Analisis dengan CV-ku
             </Button>
           </Link>
+
+          <AddToTrackerButton jobId={job.id} size="md" />
 
           <Button
             variant="ghost"

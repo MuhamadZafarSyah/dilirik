@@ -4,13 +4,26 @@ import { useState } from "react"
 import Link from "next/link"
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import { motion } from "framer-motion"
-import { FiMic, FiPlus, FiClock, FiAward, FiArrowRight, FiZap, FiTrash2, FiPlay } from "react-icons/fi"
+import {
+  FiMic,
+  FiPlus,
+  FiClock,
+  FiAward,
+  FiArrowRight,
+  FiZap,
+  FiTrash2,
+  FiPlay,
+  FiAlertTriangle,
+  FiTarget,
+} from "react-icons/fi"
 import { INTERVIEW_PERSONA_LABELS, type InterviewPersona, type InterviewStatus, type PageMeta } from "@dilirik/shared"
 import { api, errorMessage } from "@/lib/api"
+import { PERSONA_ICONS } from "@/lib/persona-icons"
 import { Button } from "@/components/ui/button"
 import { Card, Sticky } from "@/components/ui/card"
 import { ConfirmDialog } from "@/components/ui/confirm-dialog"
 import { EmptyState } from "@/components/ui/empty-state"
+import { InterviewListSkeleton } from "@/components/ui/skeletons"
 import { Pagination, useClampPage } from "@/components/ui/pagination"
 import { useToast } from "@/components/ui/toast"
 import { useI18n } from "@/lib/i18n"
@@ -65,17 +78,6 @@ function getScoreBadgeColor(score: number | null) {
   if (score >= 85) return "bg-green/20 text-green border-green"
   if (score >= 70) return "bg-yellow/30 text-ink border-yellow"
   return "bg-red/20 text-red border-red"
-}
-
-function cleanEmoji(str: string): string {
-  if (!str) return "🎙️"
-  try {
-    return str.replace(/\\u([0-9a-fA-F]{4})/g, (_, hex) =>
-      String.fromCharCode(parseInt(hex, 16))
-    )
-  } catch {
-    return str
-  }
 }
 
 export default function InterviewListPage() {
@@ -135,19 +137,21 @@ export default function InterviewListPage() {
       <motion.div variants={itemVariants} className="flex flex-col md:flex-row md:items-center justify-between gap-6 border-b border-line pb-6">
         <div className="space-y-2">
           <div className="flex items-center gap-2">
-            <span className="label bg-yellow/40 text-ink px-3 py-1 rounded-full text-xs font-bold uppercase tracking-wider">
-              🎮 Simulation Hub
+            <span className="label bg-yellow/40 text-ink px-3 py-1 rounded-full text-xs font-bold uppercase tracking-wider inline-flex items-center gap-1">
+              <FiAward aria-hidden="true" /> Simulation Hub
             </span>
             {quota && (
-              <span className="label bg-panel border border-line text-muted px-3 py-1 rounded-full text-xs font-bold">
+              <span className="label bg-panel border border-line text-muted px-3 py-1 rounded-full text-xs font-bold inline-flex items-center gap-1">
+                <FiZap className="text-yellow" aria-hidden="true" />
                 {quota.remaining === null
-                  ? "⚡ Unlimited Quota"
-                  : `⚡ Sisa Kuota: ${quota.remaining}/${quota.quota}`}
+                  ? "Unlimited Quota"
+                  : `Sisa Kuota: ${quota.remaining}/${quota.quota}`}
               </span>
             )}
           </div>
-          <h1 className="hand text-4xl sm:text-5xl font-bold text-ink">
-            🎙️ {lang === "id" ? "Arena Latihan Interview AI" : "AI Voice Interview Arena"}
+          <h1 className="hand text-4xl sm:text-5xl font-bold text-ink flex items-center gap-2">
+            <FiMic className="text-red h-9 w-9 shrink-0" aria-hidden="true" />
+            {lang === "id" ? "Arena Latihan Interview AI" : "AI Voice Interview Arena"}
           </h1>
           <p className="scrawl text-muted text-xl max-w-2xl">
             {lang === "id"
@@ -158,7 +162,7 @@ export default function InterviewListPage() {
 
         <Link href="/app/interview/new" className="shrink-0">
           <Button variant="danger" size="lg" icon={<FiPlus />} tape="red" disabled={quotaHabis} className="w-full md:w-auto font-bold">
-            {lang === "id" ? "Mulai Latihan Baru 🔥" : "New Practice Match 🔥"}
+            {lang === "id" ? "Mulai Latihan Baru" : "New Practice Match"}
           </Button>
         </Link>
       </motion.div>
@@ -167,10 +171,11 @@ export default function InterviewListPage() {
       {quotaHabis && (
         <motion.div variants={itemVariants}>
           <Sticky tone="red" className="text-center py-4 space-y-2">
-            <p className="hand text-2xl font-bold text-red">
+            <p className="hand text-2xl font-bold text-red flex items-center justify-center gap-2">
+              <FiAlertTriangle className="h-6 w-6 shrink-0" aria-hidden="true" />
               {lang === "id"
-                ? "⚠️ Kuota latihan bulan ini telah terpakai habis!"
-                : "⚠️ Monthly practice quota exhausted!"}
+                ? "Kuota latihan bulan ini telah terpakai habis!"
+                : "Monthly practice quota exhausted!"}
             </p>
             <p className="text-xs text-muted">
               Kuota akan ter-reset otomatis awal bulan depan.
@@ -188,44 +193,41 @@ export default function InterviewListPage() {
           </Card>
           <Card tape="blue" className="p-4 text-center space-y-1">
             <span className="label text-muted text-[10px] uppercase font-bold">Rata-Rata Skor</span>
-            <p className="hand text-4xl font-bold text-ink">{avgScore !== null ? avgScore : "—"}</p>
+            <p className="hand text-4xl font-bold text-ink">{avgScore !== null ? avgScore : "-"}</p>
           </Card>
           <Card tape="red" className="p-4 text-center space-y-1 col-span-2 sm:col-span-1">
             <span className="label text-muted text-[10px] uppercase font-bold">Status Arena</span>
-            <p className="hand text-3xl font-bold text-green">Siap Bertanding ⚡</p>
+            <p className="hand text-3xl font-bold text-green">Siap Bertanding</p>
           </Card>
         </motion.div>
       )}
 
       {/* Sessions List Showcase */}
       {listQuery.isLoading ? (
-        <div className="space-y-4 animate-pulse">
-          {[1, 2, 3].map((i) => (
-            <div key={i} className="h-24 bg-panel/60 border-2 border-line rounded-2xl p-4 shadow-paper" />
-          ))}
-        </div>
+        <InterviewListSkeleton />
       ) : sessions.length === 0 ? (
         <motion.div variants={itemVariants}>
           <EmptyState
             title={lang === "id" ? "Belum ada sesi latihan interview" : "No practice sessions yet"}
-            ctaLabel={lang === "id" ? "🎙️ Mulai Latihan Pertama Kamu" : "🎙️ Start Your First Practice"}
+            ctaLabel={lang === "id" ? "Mulai Latihan Pertama Kamu" : "Start Your First Practice"}
             ctaHref="/app/interview/new"
             note={
               lang === "id"
-                ? "Sesi berlangsung maksimal 10 menit — AI menyapa langsung via suara!"
-                : "Sessions run up to 10 minutes — AI talks directly via live audio!"
+                ? "Sesi berlangsung maksimal 10 menit. AI menyapa langsung via suara!"
+                : "Sessions run up to 10 minutes. AI talks directly via live audio!"
             }
           />
         </motion.div>
       ) : (
         <motion.div variants={itemVariants} className="space-y-4">
           <h2 className="hand text-3xl font-bold text-ink flex items-center gap-2">
-            📜 {lang === "id" ? "Daftar Riwayat Tanding" : "Match History List"}
+            <FiClock className="h-6 w-6 shrink-0" aria-hidden="true" /> {lang === "id" ? "Daftar Riwayat Tanding" : "Match History List"}
           </h2>
 
           <div className="grid gap-5 md:grid-cols-2">
             {sessions.map((session, i) => {
               const personaLabel = INTERVIEW_PERSONA_LABELS[session.persona]
+              const PersonaIcon = PERSONA_ICONS[session.persona] ?? FiMic
               const statusBadge = STATUS_BADGES[session.status]
               const href =
                 session.status === "CREATED" || session.status === "LIVE"
@@ -250,7 +252,7 @@ export default function InterviewListPage() {
                       {/* Badges Bar */}
                       <div className="flex items-center justify-between gap-2 flex-wrap">
                         <span className="label bg-yellow/30 border border-yellow/70 text-ink rounded-lg px-2.5 py-0.5 text-xs font-bold flex items-center gap-1">
-                          <span className="text-base">{cleanEmoji(personaLabel?.emoji ?? "🎙️")}</span>
+                          <PersonaIcon className="h-3.5 w-3.5" aria-hidden="true" />
                           {lang === "id" ? personaLabel?.id : personaLabel?.en}
                         </span>
 
@@ -284,8 +286,8 @@ export default function InterviewListPage() {
                         </div>
 
                         {session.overallScore !== null ? (
-                          <div className={cn("px-2.5 py-0.5 rounded-lg border font-mono font-bold text-sm", getScoreBadgeColor(session.overallScore))}>
-                            🎯 {session.overallScore}/100
+                          <div className={cn("px-2.5 py-0.5 rounded-lg border font-mono font-bold text-sm inline-flex items-center gap-1", getScoreBadgeColor(session.overallScore))}>
+                            <FiTarget aria-hidden="true" /> {session.overallScore}/100
                           </div>
                         ) : (
                           <span className="text-[11px] font-bold text-muted italic">

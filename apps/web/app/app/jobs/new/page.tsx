@@ -42,7 +42,9 @@ export default function NewJobPage() {
       </Link>
 
       <div>
-        <h1 className="hand text-4xl sm:text-5xl font-bold">Simpan Lowongan Target 🎯</h1>
+        <h1 className="hand flex items-center gap-2 text-4xl font-bold sm:text-5xl">
+          Simpan Lowongan Target <FiBriefcase className="h-8 w-8" aria-hidden="true" />
+        </h1>
         <p className="scrawl text-muted text-lg mt-1">
           Tempelkan deskripsi pekerjaan. AI akan memilah Judul, Perusahaan, Skill Wajib, dan Nice-to-Have secara otomatis.
         </p>

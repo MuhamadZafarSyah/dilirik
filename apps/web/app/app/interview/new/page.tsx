@@ -15,21 +15,50 @@ import {
   FiZap,
   FiTarget,
   FiGlobe,
+  FiAward,
+  FiUsers,
+  FiHeadphones,
+  FiStar,
 } from "react-icons/fi"
 import { INTERVIEW_PERSONAS, INTERVIEW_PERSONA_LABELS, type InterviewPersona } from "@dilirik/shared"
 import { api, errorMessage } from "@/lib/api"
+import { PERSONA_ICONS } from "@/lib/persona-icons"
 import { useCvOptions, useJobOptions } from "@/lib/picker-queries"
 import { Button } from "@/components/ui/button"
 import { Card, Sticky } from "@/components/ui/card"
 import { EmptyState } from "@/components/ui/empty-state"
+import { InterviewNewSkeleton, PickerRowsSkeleton } from "@/components/ui/skeletons"
 import { useI18n } from "@/lib/i18n"
 import { cn } from "@/lib/utils"
 
-const DIFFICULTY_MAP: Record<InterviewPersona, { level: string; color: string; badge: string }> = {
-  SANTAI: { level: "⭐ Level 1 — Suportif", color: "border-green/60 bg-green/10 text-green", badge: "EASY" },
-  NETRAL: { level: "⭐⭐ Level 2 — Standar HR", color: "border-blue/60 bg-blue/10 text-blue", badge: "MEDIUM" },
-  TEGAS: { level: "⭐⭐⭐ Level 3 — Tech Lead", color: "border-yellow/60 bg-yellow/20 text-ink", badge: "HARD" },
-  MENEKAN: { level: "💥 Level 4 — Boss Challenge", color: "border-red/60 bg-red/15 text-red", badge: "EXPERT" },
+/** Bintang = tingkat kesulitan (1–4), dirender sebagai ikon, bukan emoji. */
+const DIFFICULTY_MAP: Record<InterviewPersona, { stars: number; level: string; color: string; badge: string }> = {
+  SANTAI: { stars: 1, level: "Level 1: Suportif", color: "border-green/60 bg-green/10 text-green", badge: "EASY" },
+  NETRAL: { stars: 2, level: "Level 2: Standar HR", color: "border-blue/60 bg-blue/10 text-blue", badge: "MEDIUM" },
+  TEGAS: { stars: 3, level: "Level 3: Tech Lead", color: "border-yellow/60 bg-yellow/20 text-ink", badge: "HARD" },
+  MENEKAN: { stars: 4, level: "Level 4: Boss Challenge", color: "border-red/60 bg-red/15 text-red", badge: "EXPERT" },
+}
+
+function DifficultyStars({ count }: { count: number }) {
+  return (
+    <span className="inline-flex items-center gap-0.5" aria-label={`Kesulitan ${count} dari 4`}>
+      {Array.from({ length: 4 }, (_, i) => (
+        <FiStar
+          key={i}
+          className={cn("h-3 w-3", i < count ? "fill-yellow text-ink" : "text-line")}
+          aria-hidden="true"
+        />
+      ))}
+    </span>
+  )
+}
+
+function SelectedMark({ className }: { className?: string }) {
+  return (
+    <span className={cn("inline-flex items-center gap-1 font-bold", className)}>
+      <FiCheck aria-hidden="true" /> Terpilih
+    </span>
+  )
 }
 
 const slideVariants = {
@@ -54,7 +83,7 @@ const slideVariants = {
 
 export default function NewInterviewPage() {
   return (
-    <Suspense fallback={<p className="scrawl text-2xl text-center py-20">Memuat Arena Interview…</p>}>
+    <Suspense fallback={<InterviewNewSkeleton />}>
       <NewInterviewForm />
     </Suspense>
   )
@@ -176,8 +205,8 @@ function NewInterviewForm() {
           </button>
 
           <div className="flex items-center gap-2">
-            <span className="label bg-yellow/30 border border-yellow/60 text-ink px-3 py-1 rounded-full text-xs font-bold uppercase tracking-wider hidden sm:inline-block">
-              🎮 Mode Gamifikasi
+            <span className="label bg-yellow/30 border border-yellow/60 text-ink px-3 py-1 rounded-full text-xs font-bold uppercase tracking-wider hidden sm:inline-flex items-center gap-1">
+              <FiAward aria-hidden="true" /> Mode Gamifikasi
             </span>
             <span className="label bg-ink text-paper px-3 py-1 rounded-full text-xs font-bold shrink-0">
               Step {step} / 3
@@ -216,8 +245,9 @@ function NewInterviewForm() {
                       1
                     </span>
                     <div>
-                      <h2 className="hand text-2xl sm:text-3xl font-bold text-ink">
-                        {lang === "id" ? "Pilih Karakter CV Kamu 📄" : "Choose Your CV Character 📄"}
+                      <h2 className="hand flex items-center gap-2 text-2xl sm:text-3xl font-bold text-ink">
+                        {lang === "id" ? "Pilih Karakter CV Kamu" : "Choose Your CV Character"}
+                        <FiFileText className="h-6 w-6" aria-hidden="true" />
                       </h2>
                       <p className="text-xs text-muted font-bold mt-0.5">
                         {lang === "id"
@@ -229,7 +259,7 @@ function NewInterviewForm() {
                 </div>
 
                 {cvsQuery.isLoading ? (
-                  <p className="scrawl text-muted text-lg py-8 text-center">{lang === "id" ? "Memuat koleksi CV…" : "Loading CVs…"}</p>
+                  <PickerRowsSkeleton />
                 ) : cvs.length === 0 ? (
                   <EmptyState
                     title={lang === "id" ? "Belum ada CV master" : "No master CV found"}
@@ -269,7 +299,7 @@ function NewInterviewForm() {
                             <span className={selected ? "text-paper/80 font-bold" : "text-muted font-bold"}>
                               {cv.language.toUpperCase()}
                             </span>
-                            {selected && <span className="text-yellow font-bold text-sm">✓ Terpilih</span>}
+                            {selected && <SelectedMark className="text-yellow text-sm" />}
                           </div>
                         </motion.button>
                       )
@@ -279,8 +309,16 @@ function NewInterviewForm() {
 
                 {/* Footer Navigation CTA */}
                 <div className="pt-3 border-t-2 border-line flex items-center justify-between gap-3">
-                  <span className="text-xs text-muted font-bold">
-                    {cvId ? (lang === "id" ? "✓ CV sudah dipilih" : "✓ CV selected") : lang === "id" ? "Pilih salah satu CV di atas" : "Select a CV above"}
+                  <span className="text-xs text-muted font-bold inline-flex items-center gap-1">
+                    {cvId ? (
+                      <>
+                        <FiCheck aria-hidden="true" /> {lang === "id" ? "CV sudah dipilih" : "CV selected"}
+                      </>
+                    ) : lang === "id" ? (
+                      "Pilih salah satu CV di atas"
+                    ) : (
+                      "Select a CV above"
+                    )}
                   </span>
                   <Button
                     variant="yellow"
@@ -313,8 +351,9 @@ function NewInterviewForm() {
                       2
                     </span>
                     <div>
-                      <h2 className="hand text-2xl sm:text-3xl font-bold text-ink">
-                        {lang === "id" ? "Target Arena Lowongan 🎯" : "Target Job Arena 🎯"}
+                      <h2 className="hand flex items-center gap-2 text-2xl sm:text-3xl font-bold text-ink">
+                        {lang === "id" ? "Target Arena Lowongan" : "Target Job Arena"}
+                        <FiTarget className="h-6 w-6" aria-hidden="true" />
                       </h2>
                       <p className="text-xs text-muted font-bold mt-0.5">
                         {lang === "id"
@@ -340,8 +379,9 @@ function NewInterviewForm() {
                     )}
                   >
                     <div>
-                      <span className="hand text-xl font-bold block">
-                        🌐 {lang === "id" ? "Arena Umum (HR General)" : "General Arena (HR General)"}
+                      <span className="hand text-xl font-bold flex items-center gap-1.5">
+                        <FiGlobe className="h-4 w-4 shrink-0" aria-hidden="true" />
+                        {lang === "id" ? "Arena Umum (HR General)" : "General Arena (HR General)"}
                       </span>
                       <p className={cn("text-xs mt-1 leading-relaxed", jobId === null ? "text-paper/80" : "text-muted")}>
                         {lang === "id"
@@ -350,8 +390,8 @@ function NewInterviewForm() {
                       </p>
                     </div>
                     {jobId === null && (
-                      <span className="text-yellow text-xs font-bold self-end border-t border-paper/20 pt-1 w-full text-right">
-                        ✓ Terpilih
+                      <span className="text-yellow text-xs self-end border-t border-paper/20 pt-1 w-full flex justify-end">
+                        <SelectedMark />
                       </span>
                     )}
                   </motion.button>
@@ -377,13 +417,13 @@ function NewInterviewForm() {
                       >
                         <div>
                           <span className="hand text-xl font-bold block truncate">{title}</span>
-                          <p className={cn("text-xs mt-1 truncate font-bold", selected ? "text-paper/80" : "text-muted")}>
-                            🏢 {company ? company : "Perusahaan Target"}
+                          <p className={cn("text-xs mt-1 truncate font-bold flex items-center gap-1", selected ? "text-paper/80" : "text-muted")}>
+                            <FiBriefcase className="shrink-0" aria-hidden="true" /> {company ? company : "Perusahaan Target"}
                           </p>
                         </div>
                         {selected && (
-                          <span className="text-yellow text-xs font-bold self-end border-t border-paper/20 pt-1 w-full text-right">
-                            ✓ Terpilih
+                          <span className="text-yellow text-xs self-end border-t border-paper/20 pt-1 w-full flex justify-end">
+                            <SelectedMark />
                           </span>
                         )}
                       </motion.button>
@@ -426,8 +466,9 @@ function NewInterviewForm() {
                       3
                     </span>
                     <div>
-                      <h2 className="hand text-2xl sm:text-3xl font-bold text-ink">
-                        {lang === "id" ? "Pilih Mode Pewawancara 🎭" : "Select Boss Interviewer Style 🎭"}
+                      <h2 className="hand flex items-center gap-2 text-2xl sm:text-3xl font-bold text-ink">
+                        {lang === "id" ? "Pilih Mode Pewawancara" : "Select Boss Interviewer Style"}
+                        <FiUsers className="h-6 w-6" aria-hidden="true" />
                       </h2>
                       <p className="text-xs text-muted font-bold mt-0.5">
                         {lang === "id"
@@ -448,6 +489,7 @@ function NewInterviewForm() {
                       const label = INTERVIEW_PERSONA_LABELS[p]
                       const diff = DIFFICULTY_MAP[p]
                       const selected = persona === p
+                      const PersonaIcon = PERSONA_ICONS[p]
 
                       return (
                         <motion.button
@@ -465,7 +507,9 @@ function NewInterviewForm() {
                         >
                           <div>
                             <div className="flex items-center justify-between gap-2 mb-1">
-                              <span className="text-2xl">{label.emoji}</span>
+                              <span className="bg-paper border-2 border-line text-ink flex h-9 w-9 items-center justify-center rounded-full">
+                                <PersonaIcon className="h-4.5 w-4.5" aria-hidden="true" />
+                              </span>
                               <span className={cn("label px-2 py-0.5 rounded-md text-[10px] font-bold uppercase border", diff.color)}>
                                 {diff.badge}
                               </span>
@@ -478,8 +522,10 @@ function NewInterviewForm() {
                             </p>
                           </div>
                           <div className="pt-2 border-t border-line/60 flex items-center justify-between text-[11px] font-bold">
-                            <span className="text-muted">{diff.level}</span>
-                            {selected && <span className="text-green font-bold flex items-center gap-1">✓ Terpilih</span>}
+                            <span className="text-muted inline-flex items-center gap-1.5">
+                              <DifficultyStars count={diff.stars} /> {diff.level}
+                            </span>
+                            {selected && <SelectedMark className="text-green" />}
                           </div>
                         </motion.button>
                       )
@@ -505,8 +551,8 @@ function NewInterviewForm() {
                           : "border-line bg-paper/80 hover:border-ink text-ink shadow-xs"
                       )}
                     >
-                      <span className="hand text-lg font-bold">🇮🇩 Indonesia</span>
-                      {interviewLang === "id" && <span className="text-yellow text-lg font-bold">✓</span>}
+                      <span className="hand text-lg font-bold">Indonesia</span>
+                      {interviewLang === "id" && <FiCheck className="text-yellow h-5 w-5" aria-label="terpilih" />}
                     </motion.button>
 
                     <motion.button
@@ -521,8 +567,8 @@ function NewInterviewForm() {
                           : "border-line bg-paper/80 hover:border-ink text-ink shadow-xs"
                       )}
                     >
-                      <span className="hand text-lg font-bold">🇬🇧 English</span>
-                      {interviewLang === "en" && <span className="text-yellow text-lg font-bold">✓</span>}
+                      <span className="hand text-lg font-bold">English</span>
+                      {interviewLang === "en" && <FiCheck className="text-yellow h-5 w-5" aria-label="selected" />}
                     </motion.button>
                   </div>
                 </div>
@@ -547,8 +593,8 @@ function NewInterviewForm() {
         >
           <div className="flex flex-col sm:flex-row items-center justify-between gap-4">
             <div className="text-center sm:text-left space-y-1">
-              <p className="hand text-2xl font-bold text-ink">
-                Siapkan Microfon & Tempat Tenang 🎧
+              <p className="hand flex items-center justify-center gap-2 text-2xl font-bold text-ink sm:justify-start">
+                Siapkan Microfon & Tempat Tenang <FiHeadphones className="h-5 w-5" aria-hidden="true" />
               </p>
               <p className="scrawl text-muted text-xs">
                 CV: <span className="text-ink font-bold">{selectedCv?.title || "-"}</span> • Target:{" "}
@@ -569,8 +615,8 @@ function NewInterviewForm() {
               {createMutation.isPending
                 ? "Menyiapkan Arena…"
                 : lang === "id"
-                ? "🔥 MULAI TANDING SEKARANG 🎙️"
-                : "🔥 START LIVE INTERVIEW 🎙️"}
+                ? "MULAI TANDING SEKARANG"
+                : "START LIVE INTERVIEW"}
             </Button>
           </div>
         </motion.div>

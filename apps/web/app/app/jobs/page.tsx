@@ -3,13 +3,14 @@
 import { useState } from "react"
 import Link from "next/link"
 import { motion } from "framer-motion"
-import { FiBriefcase, FiPlus, FiZap, FiArrowRight, FiGlobe, FiTrash2 } from "react-icons/fi"
+import { FiBriefcase, FiPlus, FiZap, FiArrowRight, FiGlobe, FiTrash2, FiTrendingUp } from "react-icons/fi"
 import type { JobParsed, PageMeta } from "@dilirik/shared"
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import { api, errorMessage } from "@/lib/api"
 import { Skeleton } from "boneyard-js/react"
 import { Card } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
+import { AddToTrackerButton } from "@/components/applications/add-to-tracker-button"
 import { ConfirmDialog } from "@/components/ui/confirm-dialog"
 import { EmptyState } from "@/components/ui/empty-state"
 import { Pagination, useClampPage } from "@/components/ui/pagination"
@@ -72,7 +73,7 @@ export default function JobsPage() {
       <motion.div variants={itemVariants} className="flex flex-wrap items-center justify-between gap-4">
         <div>
           <h1 className="hand text-4xl sm:text-5xl font-bold flex items-center gap-2">
-            Target Lowongan 🎯
+            Target Lowongan <FiBriefcase className="h-8 w-8" aria-hidden="true" />
           </h1>
           <p className="scrawl text-muted text-xl mt-1">
             Simpan deskripsi lowongan kerja untuk di-match dengan CV milikmu.
@@ -125,15 +126,23 @@ export default function JobsPage() {
                             rel="noopener noreferrer"
                             className="text-muted hover:text-ink transition-colors p-1"
                             title="Buka Link Lowongan Asli"
+                            aria-label="Buka Link Lowongan Asli"
                           >
                             <FiGlobe className="h-4 w-4" />
                           </a>
                         )}
                       </div>
 
-                      <p className="label text-muted text-xs uppercase font-bold tracking-wider mt-1">
-                        {job.parsedJson.company ? `🏢 ${job.parsedJson.company}` : "🏢 Perusahaan"}
-                        {job.parsedJson.level ? ` · 📈 ${job.parsedJson.level}` : ""}
+                      <p className="label text-muted text-xs uppercase font-bold tracking-wider mt-1 flex flex-wrap items-center gap-x-1.5 gap-y-0.5">
+                        <FiBriefcase className="shrink-0" aria-hidden="true" />
+                        {job.parsedJson.company ? job.parsedJson.company : "Perusahaan"}
+                        {job.parsedJson.level ? (
+                          <>
+                            <span aria-hidden="true">·</span>
+                            <FiTrendingUp className="shrink-0" aria-hidden="true" />
+                            {job.parsedJson.level}
+                          </>
+                        ) : null}
                       </p>
 
                       {job.parsedJson.requirements && job.parsedJson.requirements.length > 0 && (
@@ -141,13 +150,13 @@ export default function JobsPage() {
                           {job.parsedJson.requirements.slice(0, 4).map((req, idx) => (
                             <span
                               key={idx}
-                              className="label bg-paper/80 border border-line text-ink rounded-md px-2 py-0.5 text-[11px] font-bold"
+                              className="font-sans bg-paper/80 border border-line text-ink rounded-md px-2 py-0.5 text-xs font-semibold"
                             >
                               {req}
                             </span>
                           ))}
                           {job.parsedJson.requirements.length > 4 && (
-                            <span className="label text-muted text-[11px] font-bold self-center">
+                            <span className="font-sans text-muted text-xs font-semibold self-center">
                               +{job.parsedJson.requirements.length - 4} lagi
                             </span>
                           )}
@@ -167,9 +176,9 @@ export default function JobsPage() {
                           onClick={() => setJobToDelete(job)}
                           className="text-red hover:bg-red/10"
                           title="Hapus Lowongan"
-                        >
-                          Hapus
-                        </Button>
+                          aria-label="Hapus lowongan"
+                        />
+                        <AddToTrackerButton jobId={job.id} />
                         <Link href={`/app/jobs/${job.id}`}>
                           <Button size="sm" variant="outline" icon={<FiArrowRight />}>
                             Detail & Analisis
