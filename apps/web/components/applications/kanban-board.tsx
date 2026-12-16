@@ -70,8 +70,8 @@ function saveOrder(ids: string[]) {
 type DragState = { id: string; from: ApplicationStatus } | null
 type DropTarget = { cardId: string; position: "before" | "after" } | null
 
-export function KanbanBoard({ searchQuery }: { searchQuery?: string }) {
-  const { lang, t } = useI18n()
+export function KanbanBoard({ searchQuery, onAdd }: { searchQuery?: string; onAdd?: () => void }) {
+  const { lang } = useI18n()
   const { toast } = useToast()
   const qc = useQueryClient()
 
@@ -118,7 +118,7 @@ export function KanbanBoard({ searchQuery }: { searchQuery?: string }) {
     return orderedItems.filter((item) => {
       const title = (item.jobPosting.parsedJson.jobTitle || "").toLowerCase()
       const company = (item.jobPosting.parsedJson.company || "").toLowerCase()
-      const cvTitle = (item.cv.title || "").toLowerCase()
+      const cvTitle = (item.cv?.title || "").toLowerCase()
       return title.includes(q) || company.includes(q) || cvTitle.includes(q)
     })
   }, [orderedItems, searchQuery])
@@ -251,9 +251,9 @@ export function KanbanBoard({ searchQuery }: { searchQuery?: string }) {
           items.length === 0 ? (
             <EmptyState
               title="Papan Kanban Masih Kosong"
-              note="Jalankan sesi analisis CV + lowongan, lalu simpan ke tracker — kartunya bakal otomatis nempel di papan ini."
-              ctaLabel={t("newAnalysis")}
-              ctaHref="/app/analyze"
+              note="Tambahkan lamaran yang sudah kamu kirim, atau jalankan analisis CV + lowongan lalu simpan ke tracker."
+              ctaLabel={lang === "id" ? "Tambah lamaran" : "Add application"}
+              {...(onAdd ? { onCtaClick: onAdd } : { ctaHref: "/app/analyze" })}
             />
           ) : (
             <motion.div

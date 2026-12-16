@@ -12,7 +12,7 @@ export type KanbanItem = {
   status: ApplicationStatus
   matchScore: number | null
   updatedAt: string
-  cv: { id: string; title: string; version: number }
+  cv: { id: string; title: string; version: number } | null
   jobPosting: { id: string; parsedJson: JobParsed }
 }
 
@@ -151,9 +151,13 @@ export function KanbanCard({
         {/* Sub Info: CV details */}
         <div className="flex items-center gap-1.5 text-xs text-muted">
           <FiFileText className="h-3.5 w-3.5 text-ink shrink-0" />
-          <span className="truncate text-[11px]">
-            {item.cv.title} <span className="opacity-75">(v{item.cv.version})</span>
-          </span>
+          {item.cv ? (
+            <span className="truncate text-[11px]">
+              {item.cv.title} <span className="opacity-75">(v{item.cv.version})</span>
+            </span>
+          ) : (
+            <span className="truncate text-[11px] italic">Belum ada CV</span>
+          )}
         </div>
 
         {/* Bottom Footer: Icons & Avatar */}

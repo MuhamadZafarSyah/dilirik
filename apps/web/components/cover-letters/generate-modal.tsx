@@ -4,7 +4,7 @@ import { useState, useEffect } from "react"
 import Link from "next/link"
 import { useRouter } from "next/navigation"
 import { useMutation, useQueryClient } from "@tanstack/react-query"
-import { FiCheck, FiFileText, FiPlus, FiStar, FiZap } from "react-icons/fi"
+import { FiAlertTriangle, FiCheck, FiEdit3, FiFileText, FiPlus, FiStar, FiZap } from "react-icons/fi"
 import {
   COVER_LETTER_TEMPLATE_LABELS,
   type CoverLetterDto,
@@ -119,7 +119,7 @@ export function GenerateCoverLetterModal({
       queryClient.invalidateQueries({ queryKey: ["cover-letter-quota"] })
       onOpenChange(false)
       toast(
-        lang === "id" ? "Surat lamaran berhasil dibuat! ✨" : "Cover letter generated successfully! ✨",
+        lang === "id" ? "Surat lamaran berhasil dibuat!" : "Cover letter generated successfully!",
         "success"
       )
       router.push(`/app/cover-letters/${newCoverLetter.id}`)
@@ -144,7 +144,9 @@ export function GenerateCoverLetterModal({
       <DialogContent className="max-w-2xl max-h-[92vh] flex flex-col p-6 gap-0 ">
         <DialogHeader className="pb-4 border-b-2 border-line shrink-0">
           <DialogTitle className="flex items-center gap-2 text-2xl">
-            <span className="p-2 bg-yellow/30 border border-yellow/60 rounded-xl text-xl">✍️</span>
+            <span className="p-2 bg-yellow/30 border border-yellow/60 rounded-xl text-xl">
+              <FiEdit3 className="h-5 w-5" aria-hidden="true" />
+            </span>
             <div className="flex flex-col">
               <span className="hand text-2xl leading-none">
                 {lang === "id" ? "Buat Surat Lamaran AI" : "Create AI Cover Letter"}
@@ -159,8 +161,8 @@ export function GenerateCoverLetterModal({
         </DialogHeader>
 
         {generateMutation.isError && (
-          <div className="mt-4 bg-red-100 border-2 border-red-300 text-red-800 p-3.5 rounded-xl text-xs font-bold shrink-0">
-            ⚠️ {errorMessage(generateMutation.error)}
+          <div className="mt-4 bg-red-100 border-2 border-red-300 text-red-800 p-3.5 rounded-xl text-xs font-bold shrink-0 flex items-start gap-2">
+            <FiAlertTriangle className="mt-0.5 shrink-0" aria-hidden="true" /> {errorMessage(generateMutation.error)}
           </div>
         )}
 
@@ -194,12 +196,12 @@ export function GenerateCoverLetterModal({
                 ) : (
                   <Select value={selectedCvId} onValueChange={setSelectedCvId}>
                     <SelectTrigger className="w-full bg-paper border-2 border-line text-xs font-semibold rounded-xl focus:border-ink">
-                      <SelectValue placeholder={lang === "id" ? "— pilih CV —" : "— select CV —"} />
+                      <SelectValue placeholder={lang === "id" ? "Pilih CV" : "Select CV"} />
                     </SelectTrigger>
                     <SelectContent>
                       {cvs.map((c) => (
                         <SelectItem key={c.id} value={c.id}>
-                          📄 {c.title} (v{c.version})
+                          {c.title} (v{c.version})
                         </SelectItem>
                       ))}
                     </SelectContent>
@@ -224,12 +226,12 @@ export function GenerateCoverLetterModal({
                 ) : (
                   <Select value={selectedJobId} onValueChange={setSelectedJobId}>
                     <SelectTrigger className="w-full bg-paper border-2 border-line text-xs font-semibold rounded-xl focus:border-ink">
-                      <SelectValue placeholder={lang === "id" ? "— pilih Lowongan —" : "— select Job —"} />
+                      <SelectValue placeholder={lang === "id" ? "Pilih lowongan" : "Select job"} />
                     </SelectTrigger>
                     <SelectContent>
                       {jobs.map((j) => (
                         <SelectItem key={j.id} value={j.id}>
-                          💼 {j.parsedJson?.jobTitle || "Lowongan"} {j.parsedJson?.company ? `(${j.parsedJson.company})` : ""}
+                          {j.parsedJson?.jobTitle || "Lowongan"} {j.parsedJson?.company ? `(${j.parsedJson.company})` : ""}
                         </SelectItem>
                       ))}
                     </SelectContent>
@@ -246,8 +248,8 @@ export function GenerateCoverLetterModal({
               <div className="grid grid-cols-2 gap-3">
                 {(
                   [
-                    ["id", "🇮🇩 Bahasa Indonesia"],
-                    ["en", "🇬🇧 English"],
+                    ["id", "Bahasa Indonesia"],
+                    ["en", "English"],
                   ] as const
                 ).map(([code, label]) => (
                   <button
