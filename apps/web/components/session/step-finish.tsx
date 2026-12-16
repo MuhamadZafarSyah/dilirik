@@ -5,10 +5,14 @@ import { motion } from "framer-motion"
 import {
   FiArrowRight,
   FiAward,
+  FiCheck,
   FiCheckCircle,
+  FiDownload,
   FiFileText,
+  FiFlag,
   FiHome,
   FiLayers,
+  FiLayout,
   FiMic,
   FiPlusCircle,
 } from "react-icons/fi"
@@ -73,7 +77,7 @@ export function StepFinish({ session, patch }: { session: SessionDetail; patch: 
 
         <div className="space-y-2">
           <h2 className="hand text-3xl sm:text-4xl font-bold text-ink">
-            Revisi CV Siap Digunakan! 🎉
+            Revisi CV Siap Digunakan!
           </h2>
           <p className="scrawl text-muted text-base sm:text-lg max-w-lg mx-auto">
             Tersimpan sebagai <strong className="text-ink underline">{revised ? `${revised.title} (v${revised.version})` : "Versi Baru"}</strong>. Master CV asli kamu tetap aman tanpa diubah.
@@ -85,7 +89,7 @@ export function StepFinish({ session, patch }: { session: SessionDetail; patch: 
           <div className="flex items-center justify-between border-b border-line/60 pb-3">
             <div className="flex items-center gap-2">
               <span className="p-1.5 bg-paper border border-line rounded-lg text-ink font-bold text-xs">
-                📄
+                <FiDownload className="h-3.5 w-3.5" aria-hidden="true" />
               </span>
               <span className="label text-xs font-bold text-ink uppercase tracking-wider">
                 Unduh & Salin Teks CV
@@ -103,10 +107,13 @@ export function StepFinish({ session, patch }: { session: SessionDetail; patch: 
             {revised && <DownloadCvMenu cv={revised} copyText={revised.rawText} />}
           </div>
 
-          <p className="text-muted text-[11px] leading-relaxed text-center sm:text-left bg-paper/60 p-3 rounded-xl border border-line/60">
-            {hasDesignDocx
-              ? "🎨 File PDF & Word di atas menggunakan desain asli kamu — layout, font, dan format tabel tetap 100% dipertahankan."
-              : "🎨 Catatan: PDF dirender memakai template Dilirik. Kamu juga bisa menyalin teks revisi langsung ke file Canva/Word asli kamu."}
+          <p className="text-muted text-[11px] leading-relaxed text-left bg-paper/60 p-3 rounded-xl border border-line/60 flex items-start gap-2">
+            <FiLayout className="text-ink mt-0.5 shrink-0" aria-hidden="true" />
+            <span>
+              {hasDesignDocx
+                ? "File PDF & Word di atas menggunakan desain asli kamu. Layout, font, dan format tabel tetap 100% dipertahankan."
+                : "Catatan: PDF dirender memakai template Dilirik. Kamu juga bisa menyalin teks revisi langsung ke file Canva/Word asli kamu."}
+            </span>
           </p>
 
           {/* Action Row 2: Tracker Status */}
@@ -118,7 +125,9 @@ export function StepFinish({ session, patch }: { session: SessionDetail; patch: 
 
             {session.applicationId ? (
               <div className="flex items-center gap-2 bg-green/10 text-green border border-green/30 px-3 py-1.5 rounded-xl">
-                <span className="text-xs font-bold font-mono">Tersimpan ✓</span>
+                <span className="text-xs font-bold font-mono inline-flex items-center gap-1">
+                  Tersimpan <FiCheck aria-hidden="true" />
+                </span>
                 <Link href="/app/applications" className="text-xs font-bold text-ink underline hover:text-green">
                   Lihat Tracker →
                 </Link>
@@ -220,7 +229,9 @@ export function StepFinish({ session, patch }: { session: SessionDetail; patch: 
       {/* End Session Bar (Redirects to /app/analyze) */}
       <Sticky tone="yellow" className="flex flex-col sm:flex-row items-center justify-between gap-4 p-5">
         <div className="text-center sm:text-left space-y-0.5">
-          <p className="label text-xs font-bold uppercase text-ink">🏁 Selesai Dengan Sesi Ini?</p>
+          <p className="label text-xs font-bold uppercase text-ink inline-flex items-center gap-1.5">
+            <FiFlag aria-hidden="true" /> Selesai Dengan Sesi Ini?
+          </p>
           <p className="text-xs text-muted">
             Kamu bisa mengakhiri sesi ini dan memulai analisis lowongan baru. Sesi ini tetap tersimpan di riwayat.
           </p>

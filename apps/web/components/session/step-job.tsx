@@ -41,7 +41,7 @@ export function StepJob({ session, patch }: { session: SessionDetail; patch: Pat
   return (
     <Card className="relative space-y-5">
       <span className="tape-blue" aria-hidden />
-      <h2 className="hand text-3xl font-bold">Langkah 2 — Target Lowongan</h2>
+      <h2 className="hand text-3xl font-bold">Langkah 2: Target Lowongan</h2>
       <p className="text-muted text-sm">
         CV terpilih: <span className="font-bold text-ink">{session.cv ? `${session.cv.title} (v${session.cv.version})` : "—"}</span>{" "}
         <button onClick={() => patch({ step: "CV" })} className="label text-xs underline hover:text-ink">

@@ -85,7 +85,7 @@ export function StepCv({ patch }: { patch: Patch }) {
   return (
     <Card className="relative space-y-5">
       <span className="tape" aria-hidden />
-      <h2 className="hand text-3xl font-bold">Langkah 1 — CV Kamu</h2>
+      <h2 className="hand text-3xl font-bold">Langkah 1: CV Kamu</h2>
 
       <div className="flex flex-wrap gap-2">
         {([
