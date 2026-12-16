@@ -203,7 +203,7 @@ export function Sidebar() {
       {/* ===== DESKTOP SIDEBAR ===== */}
       <aside
         className={cn(
-          "hidden md:flex border-line bg-panel relative flex-col border-r-2 p-4 sticky top-0 h-screen shrink-0 transition-all duration-300 ease-in-out",
+          "hidden md:flex border-line bg-panel relative z-40 flex-col border-r-2 p-4 sticky top-0 h-screen shrink-0 transition-all duration-300 ease-in-out",
           collapsed ? "w-20" : "w-64"
         )}
       >
@@ -266,7 +266,7 @@ export function Sidebar() {
                   <Icon className={cn("h-4 w-4 shrink-0 z-10", active ? "text-yellow" : "text-muted")} />
 
                   {!collapsed && (
-                    <span className="z-10 overflow-hidden whitespace-nowrap">
+                    <span className="z-10 whitespace-nowrap py-1 leading-normal">
                       {label}
                     </span>
                   )}
@@ -274,7 +274,7 @@ export function Sidebar() {
 
                 {/* Floating Tooltip when Collapsed */}
                 {collapsed && (
-                  <div className="absolute left-full top-1/2 -translate-y-1/2 ml-3 hidden group-hover:flex items-center px-3 py-1.5 bg-ink text-paper text-xs font-bold rounded-xl shadow-paper border border-line whitespace-nowrap z-[100] pointer-events-none -rotate-1">
+                  <div className="absolute left-full top-1/2 -translate-y-1/2 ml-3 hidden group-hover:flex items-center px-3 py-1.5 bg-ink text-paper text-xs font-bold rounded-xl shadow-paper border border-line whitespace-nowrap z-[100] pointer-events-none -rotate-1 shadow-lift">
                     {label}
                   </div>
                 )}

@@ -6,7 +6,9 @@ import {
   FiCheckCircle,
   FiExternalLink,
   FiEyeOff,
+  FiInfo,
   FiMapPin,
+  FiStar,
   FiZap,
 } from "react-icons/fi"
 import { useI18n } from "@/lib/i18n"
@@ -110,7 +112,7 @@ export function JobMatchCard({
           <div className="flex flex-wrap items-center gap-2 text-xs font-semibold">
             {match.isTopPick && (
               <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-yellow text-ink border border-ink/20 text-xs font-bold">
-                ★ {t("discovery.topPicks")} #{match.rank}
+                <FiStar className="fill-ink" aria-hidden="true" /> {t("discovery.topPicks")} #{match.rank}
               </span>
             )}
             {isDismissed && (
@@ -176,12 +178,12 @@ export function JobMatchCard({
       {match.reasonText && (
         <div className="mt-3.5 pt-3 border-t border-line/60 space-y-1.5 text-xs sm:text-sm text-ink leading-relaxed">
           <p className="flex items-start gap-2">
-            <span className="text-yellow shrink-0 mt-0.5">💡</span>
+            <FiInfo className="text-blue shrink-0 mt-0.5" aria-hidden="true" />
             <span>{match.reasonText}</span>
           </p>
           {match.cautionText && (
             <p className="flex items-start gap-2 text-muted">
-              <span className="text-red shrink-0 mt-0.5">⚠️</span>
+              <FiAlertTriangle className="text-red shrink-0 mt-0.5" aria-hidden="true" />
               <span>{match.cautionText}</span>
             </p>
           )}

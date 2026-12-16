@@ -69,8 +69,8 @@ export function CvDesignPanel({
       <div className="space-y-2">
         <p className="label text-muted px-1 text-[11px] uppercase">
           {!fileKey
-            ? "\ud83d\udcdd CV ini dibuat via paste teks — tidak ada file desain asli"
-            : "\u26a0\ufe0f Konversi desain nonaktif (GOTENBERG_URL belum diset) — menampilkan teks"}
+            ? "CV ini dibuat via paste teks, jadi tidak ada file desain asli"
+            : "Konversi desain nonaktif (GOTENBERG_URL belum diset). Menampilkan teks"}
         </p>
         <pre
           className={`bg-paper border-line overflow-auto rounded-md border-2 p-4 text-xs leading-relaxed whitespace-pre-wrap ${maxHeightClassName}`}

@@ -2,7 +2,7 @@
 
 import { useState, useEffect } from "react"
 import { motion, AnimatePresence } from "framer-motion"
-import { FiX, FiCheck, FiSliders, FiDollarSign, FiMapPin, FiBriefcase, FiCalendar } from "react-icons/fi"
+import { FiX, FiCheck, FiPlus, FiSliders, FiDollarSign, FiMapPin, FiBriefcase, FiCalendar } from "react-icons/fi"
 import { Button } from "@/components/ui/button"
 import { cn } from "@/lib/utils"
 
@@ -186,13 +186,14 @@ export function DiscoveryFilterDrawer({
                           type="button"
                           onClick={() => toggleLocation(loc)}
                           className={cn(
-                            "px-2.5 py-1 rounded-lg text-xs font-medium border transition-all cursor-pointer",
+                            "px-2.5 py-1 rounded-lg text-xs font-medium border transition-all cursor-pointer inline-flex items-center gap-1",
                             isSelected
                               ? "bg-blue text-paper border-blue font-bold shadow-xs"
                               : "bg-panel text-muted border-line hover:text-ink hover:border-ink/40",
                           )}
                         >
-                          {isSelected ? `✓ ${loc}` : `+ ${loc}`}
+                          {isSelected ? <FiCheck aria-hidden="true" /> : <FiPlus aria-hidden="true" />}
+                          {loc}
                         </button>
                       )
                     })}
