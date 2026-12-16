@@ -19,11 +19,11 @@ import * as cvService from "./cvService"
  */
 
 function convertError(): HttpError {
-  return new HttpError(502, "PREVIEW_CONVERT_FAILED", "Konversi desain ke PDF gagal — coba lagi sebentar")
+  return new HttpError(502, "PREVIEW_CONVERT_FAILED", "Konversi desain ke PDF gagal. Coba lagi sebentar.")
 }
 
 function disabledError(): HttpError {
-  return new HttpError(503, "PREVIEW_UNAVAILABLE", "Preview desain belum aktif — GOTENBERG_URL belum dikonfigurasi")
+  return new HttpError(503, "PREVIEW_UNAVAILABLE", "Pratinjau desain belum aktif: GOTENBERG_URL belum dikonfigurasi")
 }
 
 /** PDF preview file desain ASLI milik CV (ownership dicek via cvService.getCvFileInfo). */

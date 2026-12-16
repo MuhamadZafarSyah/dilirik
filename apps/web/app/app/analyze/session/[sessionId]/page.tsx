@@ -105,11 +105,19 @@ export default function SessionWizardPage({ params }: { params: Promise<{ sessio
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div>
           <div className="flex items-center gap-2">
-            <span className="label bg-yellow/30 border border-yellow/60 text-ink px-3 py-0.5 rounded-full text-xs font-bold uppercase">
-              {session.status === "DRAFT" ? "Draft · Tersimpan Otomatis" : "Sesi Tuntas ✔︎"}
+            <span className="label bg-yellow/30 border border-yellow/60 text-ink inline-flex items-center gap-1 px-3 py-0.5 rounded-full text-xs font-bold uppercase">
+              {session.status === "DRAFT" ? (
+                "Draft · Tersimpan Otomatis"
+              ) : (
+                <>
+                  Sesi Tuntas <FiCheck aria-hidden="true" />
+                </>
+              )}
             </span>
           </div>
-          <h1 className="hand text-4xl sm:text-5xl font-bold mt-1">Sesi Match & Analysis ⚡</h1>
+          <h1 className="hand mt-1 flex items-center gap-2 text-4xl font-bold sm:text-5xl">
+            Sesi Match & Analysis <FiZap className="text-red h-8 w-8" aria-hidden="true" />
+          </h1>
         </div>
         <Link href="/app/analyze" className="label text-xs font-bold text-muted hover:text-ink flex items-center gap-1">
           <FiArrowLeft /> Semua Sesi

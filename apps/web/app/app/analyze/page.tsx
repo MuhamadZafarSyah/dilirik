@@ -4,7 +4,17 @@ import { Suspense, useState } from "react"
 import Link from "next/link"
 import { useRouter, useSearchParams } from "next/navigation"
 import { motion } from "framer-motion"
-import { FiZap, FiTrash2, FiArrowRight, FiCheckCircle, FiClock, FiAlertTriangle } from "react-icons/fi"
+import {
+  FiAlertTriangle,
+  FiArrowRight,
+  FiBriefcase,
+  FiCheckCircle,
+  FiClock,
+  FiFileText,
+  FiPlus,
+  FiTrash2,
+  FiZap,
+} from "react-icons/fi"
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import type { PageMeta } from "@dilirik/shared"
 import { api, errorMessage, type QuotaInfo } from "@/lib/api"
@@ -13,7 +23,9 @@ import { Card, Sticky } from "@/components/ui/card"
 import { ConfirmDialog } from "@/components/ui/confirm-dialog"
 import { Pagination, useClampPage } from "@/components/ui/pagination"
 import { useToast } from "@/components/ui/toast"
+import { AnalyzeHubSkeleton, DraftCardsSkeleton } from "@/components/ui/skeletons"
 import { useI18n } from "@/lib/i18n"
+import { cn } from "@/lib/utils"
 
 type SessionItem = {
   id: string
@@ -25,12 +37,18 @@ type SessionItem = {
   updatedAt: string
 }
 
-const STEP_LABELS: Record<SessionItem["step"], string> = {
-  CV: "1/5 · Pilih CV",
-  JOB: "2/5 · Lowongan",
-  REVIEW: "3/5 · Analisis",
-  REVISE: "4/5 · Revisi",
-  FINISH: "5/5 · Selesai",
+const STEPS: SessionItem["step"][] = ["CV", "JOB", "REVIEW", "REVISE", "FINISH"]
+
+const STEP_NAMES: Record<SessionItem["step"], string> = {
+  CV: "Pilih CV",
+  JOB: "Lowongan",
+  REVIEW: "Analisis",
+  REVISE: "Revisi",
+  FINISH: "Selesai",
+}
+
+function formatDate(iso: string) {
+  return new Date(iso).toLocaleDateString("id-ID", { day: "numeric", month: "short" })
 }
 
 const DRAFT_PAGE_SIZE = 10
@@ -139,183 +157,195 @@ function AnalyzeHub() {
   const drafts = draftsQuery.data?.sessions ?? []
   const completed = doneQuery.data?.sessions ?? []
 
+  const total = draftsQuery.data?.meta.total ?? 0
+  const doneTotal = doneQuery.data?.meta.total ?? 0
+
   return (
     <motion.div
       variants={containerVariants}
       initial="hidden"
       animate="visible"
-      className="mx-auto max-w-4xl space-y-6"
+      className="mx-auto max-w-5xl space-y-8"
     >
-      {/* Minimalist Header */}
-      <motion.div variants={itemVariants} className="space-y-1">
-        <h1 className="hand text-3xl font-bold text-ink">
-          Analisis Match CV ⚡
-        </h1>
-        <p className="scrawl text-muted text-lg">
-          Bandingkan kualifikasi CV dengan lowongan target, dapatkan skor match & saran revisi.
-        </p>
+      {/* Header: judul + aksi utama langsung terlihat, tanpa hero besar */}
+      <motion.div variants={itemVariants} className="flex flex-wrap items-end justify-between gap-4">
+        <div>
+          <h1 className="hand flex items-center gap-2 text-3xl font-bold text-ink sm:text-4xl">
+            Analisis Match CV <FiZap className="text-red h-6 w-6" aria-hidden="true" />
+          </h1>
+          <p className="scrawl text-muted text-lg">Skor match dan saran revisi untuk tiap lowongan.</p>
+        </div>
+        {!isQuotaExhausted && (
+          <Button
+            onClick={() => startMutation.mutate()}
+            isLoading={busy}
+            variant="danger"
+            size="lg"
+            tape="red"
+            className="w-full font-bold sm:w-auto"
+            icon={<FiPlus aria-hidden="true" />}
+          >
+            Analisis baru
+          </Button>
+        )}
       </motion.div>
 
-      {/* Red Quota Exhausted Banner at outermost list level */}
+      {error && (
+        <p className="text-red text-sm font-semibold" role="alert">
+          {error}
+        </p>
+      )}
+
       {isQuotaExhausted && (
         <motion.div variants={itemVariants}>
-          <Sticky tone="red" className="space-y-3 py-6 text-center shadow-paper">
-            <FiAlertTriangle className="mx-auto h-10 w-10 text-red " />
-            <h3 className="hand text-3xl font-bold">{t("quotaExhausted")}</h3>
-            <p className="text-sm text-muted max-w-md mx-auto">
-              Draft sesi ini tersimpan aman. Kamu bisa melanjutkan lagi setelah kuota bulanan ter-reset.
-            </p>
-            <Link href="/pricing" className="inline-block mt-1">
+          <Sticky tone="red" className="flex flex-col items-center gap-3 py-5 text-center sm:flex-row sm:text-left">
+            <FiAlertTriangle className="text-red h-8 w-8 shrink-0" aria-hidden="true" />
+            <div className="flex-1">
+              <h3 className="hand text-2xl font-bold">{t("quotaExhausted")}</h3>
+              <p className="text-muted text-sm">Draft tetap aman dan bisa dilanjutkan setelah kuota ter-reset.</p>
+            </div>
+            <Link href="/pricing">
               <Button variant="danger" size="md">
-                Upgrade ke Pro (Unlimited)
+                Upgrade ke Pro
               </Button>
             </Link>
           </Sticky>
         </motion.div>
       )}
 
-      {/* Start New Session Hero Card (Hidden when quota is exhausted) */}
-      {!isQuotaExhausted && (
-        <motion.div variants={itemVariants}>
-          <Card tape="red" pin className="text-center py-8 px-6 space-y-4">
-            <motion.div
-              whileHover={{ scale: 1.05, rotate: 2 }}
-              className="inline-block bg-red text-paper p-4 rounded-full shadow-paper"
-            >
-              <FiZap className="h-10 w-10" />
-            </motion.div>
-            <div>
-              <h2 className="hand text-3xl font-bold">Mulai Sesi Analisis Baru</h2>
-              <p className="text-muted text-sm max-w-md mx-auto mt-1">
-                Progres kamu tersimpan otomatis sebagai draft. Kamu bisa keluar kapan saja tanpa takut kehilangan data.
-              </p>
-            </div>
-            <div className="pt-2">
-              <Button
-                onClick={() => startMutation.mutate()}
-                isLoading={busy}
-                variant="danger"
-                size="lg"
-                className="w-full sm:w-auto px-8 font-bold"
-              >
-                ⚡ Mulai Sesi Analisis Sekarang
-              </Button>
-            </div>
-            {error && <p className="text-red text-xs font-semibold">{error}</p>}
-          </Card>
-        </motion.div>
-      )}
-
-      {/* Active Draft Sessions */}
+      {/* Draft berjalan: kartu dengan indikator langkah */}
       <motion.section variants={itemVariants} className="space-y-3">
-        <h2 className="hand text-2xl font-bold text-ink flex items-center gap-1.5">
-          📌 Draft Sesi Berjalan ({draftsQuery.data?.meta.total ?? 0})
+        <h2 className="hand flex items-center gap-2 text-2xl font-bold text-ink">
+          <FiClock className="h-5 w-5" aria-hidden="true" /> Sedang berjalan
+          <span className="label bg-yellow/40 rounded-md px-2 py-0.5 text-xs">{total}</span>
         </h2>
 
         {draftsQuery.isLoading ? (
-          <p className="scrawl text-muted text-base">{t("loading")}</p>
+          <DraftCardsSkeleton />
         ) : drafts.length === 0 ? (
-          <Card className="text-center py-6">
-            <p className="scrawl text-muted text-base">Belum ada draft aktif.</p>
+          <Card className="py-6 text-center">
+            <p className="scrawl text-muted text-lg">Belum ada draft. Mulai dari tombol Analisis baru.</p>
           </Card>
         ) : (
-          <div className="space-y-2.5">
-            {drafts.map((s, i) => (
-              <motion.div key={s.id} whileHover={{ scale: 1.005 }}>
+          <div className="grid gap-5 sm:grid-cols-2">
+            {drafts.map((s, i) => {
+              const stepIndex = STEPS.indexOf(s.step)
+              const blocked = isQuotaExhausted && !s.analysisId
+              const jobTitle = s.job?.parsedJson?.jobTitle
+              return (
                 <Card
-                  rotate={i % 2 === 0 ? 0.3 : -0.3}
-                  className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-4 hover:border-ink transition-colors"
+                  key={s.id}
+                  tape={i % 3 === 0 ? "yellow" : i % 3 === 1 ? "blue" : "red"}
+                  rotate={i % 2 === 0 ? 0.4 : -0.4}
+                  className="flex flex-col gap-4 p-5 transition-shadow hover:shadow-lift"
                 >
-                  <div className="min-w-0 space-y-1">
-                    <div className="flex items-center gap-2">
-                      <span className="label bg-yellow/40 border border-yellow/70 text-ink rounded px-2 py-0.5 text-[10px] font-bold uppercase">
-                        {STEP_LABELS[s.step]}
+                  <div className="space-y-1.5">
+                    <div className="flex items-center justify-between gap-2 text-xs">
+                      <span className="label text-ink font-bold">
+                        {STEP_NAMES[s.step]} <span className="text-muted">({stepIndex + 1}/5)</span>
                       </span>
-                      {isQuotaExhausted && !s.analysisId && (
-                        <span className="label bg-red/15 text-red border border-red/40 rounded px-2 py-0.5 text-[10px] font-bold uppercase">
-                          Butuh Kuota
-                        </span>
-                      )}
-                      <span className="text-[10px] text-muted">
-                        {new Date(s.updatedAt).toLocaleDateString("id-ID", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })}
-                      </span>
+                      <span className="text-muted">{formatDate(s.updatedAt)}</span>
                     </div>
-                    <p className="hand text-xl font-bold text-ink truncate">
-                      {s.cv ? `${s.cv.title} (v${s.cv.version})` : "CV Belum Dipilih"}
-                      <span className="text-muted font-sans text-xs mx-1">➔</span>
-                      {s.job?.parsedJson?.jobTitle ?? "Lowongan Belum Diisi"}
-                      {s.job?.parsedJson?.company ? ` @ ${s.job.parsedJson.company}` : ""}
+                    <div
+                      className="flex gap-1"
+                      role="img"
+                      aria-label={`Langkah ${stepIndex + 1} dari 5: ${STEP_NAMES[s.step]}`}
+                    >
+                      {STEPS.map((step, k) => (
+                        <span
+                          key={step}
+                          className={cn("h-1.5 flex-1 rounded-full", k <= stepIndex ? "bg-red" : "bg-line")}
+                        />
+                      ))}
+                    </div>
+                  </div>
+
+                  <div className="min-w-0 flex-1 space-y-1">
+                    <h3 className={cn("hand line-clamp-2 text-2xl font-bold leading-tight", jobTitle ? "text-ink" : "text-muted")}>
+                      {jobTitle ?? "Lowongan belum dipilih"}
+                    </h3>
+                    {s.job?.parsedJson?.company && (
+                      <p className="text-muted flex items-center gap-1.5 text-xs font-semibold">
+                        <FiBriefcase className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                        <span className="truncate">{s.job.parsedJson.company}</span>
+                      </p>
+                    )}
+                    <p className="text-muted flex items-center gap-1.5 text-xs font-semibold">
+                      <FiFileText className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                      <span className="truncate">{s.cv ? `${s.cv.title} (v${s.cv.version})` : "CV belum dipilih"}</span>
                     </p>
                   </div>
 
-                  <div className="flex items-center gap-2 shrink-0 pt-1 sm:pt-0 border-t sm:border-t-0 border-line/40">
+                  <div className="flex items-center gap-2">
                     <Link
-                      href={isQuotaExhausted && !s.analysisId ? "#" : `/app/analyze/session/${s.id}`}
-                      onClick={(e) => {
-                        if (isQuotaExhausted && !s.analysisId) {
-                          e.preventDefault()
-                          toast("Kuota bulan ini habis. Draft sesi ini tersimpan aman.", "error")
-                          router.push("/pricing")
-                        }
+                      href={blocked ? "/pricing" : `/app/analyze/session/${s.id}`}
+                      onClick={() => {
+                        if (blocked) toast("Kuota bulan ini habis. Draft tersimpan aman.", "error")
                       }}
+                      className="flex-1"
                     >
                       <Button
                         size="sm"
-                        variant={isQuotaExhausted && !s.analysisId ? "secondary" : "primary"}
+                        variant={blocked ? "secondary" : "primary"}
                         icon={<FiArrowRight />}
+                        className="w-full"
                       >
-                        Lanjutkan
+                        {blocked ? "Butuh kuota" : "Lanjutkan"}
                       </Button>
                     </Link>
-                    <Button
-                      size="sm"
-                      variant="ghost"
-                      icon={<FiTrash2 />}
+                    <button
+                      type="button"
                       onClick={() => setSessionToDelete(s)}
-                      className="text-red hover:bg-red/10"
+                      aria-label="Hapus draft"
+                      title="Hapus draft"
+                      className="text-red hover:bg-red/10 focus-visible:outline-red grid h-9 w-9 shrink-0 cursor-pointer place-items-center rounded-lg focus-visible:outline-2"
                     >
-                      Hapus
-                    </Button>
+                      <FiTrash2 className="h-4 w-4" aria-hidden="true" />
+                    </button>
                   </div>
                 </Card>
-              </motion.div>
-            ))}
+              )
+            })}
           </div>
         )}
         <Pagination meta={draftsQuery.data?.meta} onPageChange={setDraftPage} disabled={draftsQuery.isFetching} />
       </motion.section>
 
-      {/* Completed Sessions */}
+      {/* Riwayat selesai: kartu kecil, satu klik membuka hasil */}
       {completed.length > 0 && (
-        <motion.section variants={itemVariants} className="space-y-2.5">
-          <h2 className="hand text-2xl font-bold text-ink flex items-center gap-1.5">
-            ✔︎ Riwayat Analisis Selesai
+        <motion.section variants={itemVariants} className="space-y-3">
+          <h2 className="hand flex items-center gap-2 text-2xl font-bold text-ink">
+            <FiCheckCircle className="text-green h-5 w-5" aria-hidden="true" /> Selesai
+            <span className="label bg-green/15 text-green rounded-md px-2 py-0.5 text-xs">{doneTotal}</span>
           </h2>
-          <div className="space-y-2">
+          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
             {completed.map((s) => (
-              <div
+              <Link
                 key={s.id}
-                className="bg-panel border border-line flex items-center justify-between gap-3 rounded-xl p-3 text-xs font-semibold shadow-xs"
+                href={s.analysisId ? `/app/analyze/${s.analysisId}` : `/app/analyze/session/${s.id}`}
+                className="group focus-visible:outline-ink block min-w-0 rounded-2xl focus-visible:outline-2 focus-visible:outline-offset-2"
               >
-                <div className="truncate min-w-0">
-                  <span className="text-ink font-bold">{s.cv ? s.cv.title : "CV"}</span>
-                  <span className="text-muted mx-1">➔</span>
-                  <span className="text-muted">{s.job?.parsedJson?.jobTitle ?? "Lowongan"}</span>
-                </div>
-                <div className="flex items-center gap-3 shrink-0">
-                  <Link href={`/app/analyze/session/${s.id}`} className="label text-[11px] font-bold text-muted hover:text-ink">
-                    Lihat Sesi
-                  </Link>
-                  {s.analysisId && (
-                    <Link
-                      href={`/app/analyze/${s.analysisId}`}
-                      className="label text-[11px] font-bold text-ink hover:underline"
-                    >
-                      Detail Analisis →
-                    </Link>
-                  )}
-                </div>
-              </div>
+                <Card className="flex h-full flex-col justify-between gap-3 p-4 transition-all group-hover:-translate-y-0.5 group-hover:border-ink group-hover:shadow-lift">
+                  <div className="space-y-1">
+                    <h3 className="hand line-clamp-2 text-xl font-bold leading-tight text-ink">
+                      {s.job?.parsedJson?.jobTitle ?? "Lowongan"}
+                    </h3>
+                    {s.job?.parsedJson?.company && (
+                      <p className="text-muted truncate text-xs font-semibold">{s.job.parsedJson.company}</p>
+                    )}
+                  </div>
+                  <div className="text-muted flex items-center justify-between gap-2 text-xs">
+                    <span className="flex min-w-0 items-center gap-1.5">
+                      <FiFileText className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                      <span className="truncate">{s.cv ? s.cv.title : "CV"}</span>
+                    </span>
+                    <span className="shrink-0">{formatDate(s.updatedAt)}</span>
+                  </div>
+                  <span className="label text-ink inline-flex items-center gap-1 text-xs font-bold group-hover:underline">
+                    {s.analysisId ? "Lihat hasil" : "Lihat sesi"} <FiArrowRight aria-hidden="true" />
+                  </span>
+                </Card>
+              </Link>
             ))}
           </div>
           <Pagination meta={doneQuery.data?.meta} onPageChange={setDonePage} disabled={doneQuery.isFetching} />
@@ -341,7 +371,7 @@ function AnalyzeHub() {
 
 export default function AnalyzePage() {
   return (
-    <Suspense fallback={<p className="scrawl text-2xl">Memuat Hub Analisis...</p>}>
+    <Suspense fallback={<AnalyzeHubSkeleton />}>
       <AnalyzeHub />
     </Suspense>
   )

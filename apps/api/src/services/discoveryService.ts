@@ -572,7 +572,7 @@ export async function searchJobs(
       emptyState: {
         message: "Belum ada lowongan yang cocok di indeks kami saat ini",
         detail:
-          "Indeks Dilirik baru mencakup halaman karier perusahaan pilihan dan sebagian portal lowongan — belum seluruh internet. Kami catat pencarian ini untuk menambah sumber baru.",
+          "Indeks Dilirik baru mencakup halaman karier perusahaan pilihan dan sebagian portal lowongan, belum seluruh internet. Kami catat pencarian ini untuk menambah sumber baru.",
         canRequestAlert: true,
         pendingQueryId,
       },
