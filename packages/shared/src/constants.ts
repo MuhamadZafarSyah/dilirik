@@ -213,7 +213,7 @@ export const INTERVIEW_PERSONA_LABELS: Record<
 > = {
   SANTAI: {
     id: "Santai", en: "Casual", emoji: "😄",
-    hint: { id: "Ngobrol hangat — cocok buat pemanasan", en: "Warm chat — good for warming up" },
+    hint: { id: "Ngobrol hangat, cocok buat pemanasan", en: "Warm chat, good for warming up" },
   },
   NETRAL: {
     id: "Netral", en: "Neutral", emoji: "🙂",
