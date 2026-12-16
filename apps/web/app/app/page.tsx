@@ -12,6 +12,8 @@ import {
   FiAlertCircle,
   FiTrendingUp,
   FiMic,
+  FiMail,
+  FiMessageSquare,
 } from "react-icons/fi"
 import {
   scoreTone,
@@ -24,6 +26,7 @@ import { Card, Sticky } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
 import { StatusBadge } from "@/components/ui/status-badge"
 import { EmptyState } from "@/components/ui/empty-state"
+import { DashboardSkeleton } from "@/components/ui/skeletons"
 import { StarburstBadge } from "@/components/ui/starburst-badge"
 
 type DashboardData = {
@@ -81,7 +84,7 @@ export default function DashboardPage() {
     return (
       <Card pin rotate={-1} className="mx-auto max-w-md text-center py-8 p-6 space-y-4">
         <FiAlertCircle className="mx-auto h-10 w-10 text-red " />
-        <h2 className="hand text-2xl">Dashboard Gagal Dimuat 😵</h2>
+        <h2 className="hand text-2xl">Dashboard Gagal Dimuat</h2>
         <p className="text-muted text-xs leading-relaxed">
           Pastikan backend API berjalan di <code>localhost:4000</code>.
         </p>
@@ -218,7 +221,7 @@ export default function DashboardPage() {
               </div>
               <div className="flex items-baseline gap-1 pt-1">
                 <p className="hand text-4xl font-bold text-ink">
-                  {isUnlimited ? "♾︎" : (data.quota.remaining ?? 0)}
+                  {isUnlimited ? "∞" : (data.quota.remaining ?? 0)}
                 </p>
                 {!isUnlimited && <span className="scrawl text-muted text-base">/{data.quota.quota}</span>}
               </div>
@@ -373,10 +376,10 @@ export default function DashboardPage() {
                 {/* 3. Realtime AI Mock Interview Card */}
                 {(() => {
                   const interviewBadgeText = (data.totalInterviews ?? 0) > 0
-                    ? `${data.totalInterviews} Sesi 🎙️`
+                    ? `${data.totalInterviews} Sesi`
                     : data.pipeline.INTERVIEW > 0
-                      ? `${data.pipeline.INTERVIEW} Interview 🎯`
-                      : "AI Voice 🎙️"
+                      ? `${data.pipeline.INTERVIEW} Interview`
+                      : "AI Voice"
 
                   const latest = data.latestInterview
 
@@ -392,7 +395,7 @@ export default function DashboardPage() {
                         </div>
 
                         <div className="bg-yellow/20 border border-yellow/50 rounded-xl p-3 flex items-center gap-3">
-                          <div className="text-2xl shrink-0">💬</div>
+                          <FiMessageSquare className="text-ink h-6 w-6 shrink-0" aria-hidden="true" />
                           <div className="text-[11px] text-ink font-semibold leading-snug">
                             {latest ? (
                               latest.overallScore !== null ? (
@@ -510,7 +513,7 @@ export default function DashboardPage() {
                 <Card tape="yellow" pin className="p-6 bg-paper flex flex-col md:flex-row items-center justify-between gap-4 border-2 border-line">
                   <div className="space-y-1 text-center md:text-left">
                     <div className="flex items-center gap-2 justify-center md:justify-start">
-                      <span className="text-xl">✉️</span>
+                      <FiMail className="text-ink h-5 w-5 shrink-0" aria-hidden="true" />
                       <h3 className="hand text-2xl font-bold text-ink">
                         {lang === "id" ? "Surat Lamaran Pekerjaan AI" : "AI Cover Letters"}
                       </h3>
@@ -538,16 +541,3 @@ export default function DashboardPage() {
   )
 }
 
-function DashboardSkeleton() {
-  return (
-    <div className="space-y-6 animate-pulse max-w-5xl mx-auto">
-      <div className="h-28 bg-panel/60 border-2 border-line rounded-2xl p-5 shadow-paper" />
-      <div className="grid gap-3 grid-cols-2 lg:grid-cols-4">
-        {[1, 2, 3, 4].map((i) => (
-          <div key={i} className="h-24 border-2 border-line bg-panel/60 rounded-2xl p-4 space-y-2 shadow-paper" />
-        ))}
-      </div>
-      <div className="h-48 border-2 border-line bg-panel/60 rounded-2xl p-5 shadow-paper" />
-    </div>
-  )
-}

@@ -22,7 +22,7 @@ export default function AppLayout({ children }: { children: ReactNode }) {
         <div className="flex min-h-screen flex-col md:flex-row">
           <Sidebar />
           <div className="flex min-w-0 flex-1 flex-col">
-            <header className="border-line bg-panel/50 hidden md:flex items-center justify-between gap-3 border-b-2 px-8 py-3 backdrop-blur-xs">
+            <header className="border-line bg-panel/50 relative z-30 hidden md:flex items-center justify-between gap-3 border-b-2 px-8 py-3 backdrop-blur-xs">
               <div className="flex items-center gap-3 ml-auto">
                 <QuotaPill />
               </div>

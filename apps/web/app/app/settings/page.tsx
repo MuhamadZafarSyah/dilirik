@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react"
 import { motion } from "framer-motion"
-import { FiUser, FiGlobe, FiShield, FiZap, FiCheck } from "react-icons/fi"
+import { FiUser, FiGlobe, FiShield, FiZap, FiCheck, FiSettings, FiMinus } from "react-icons/fi"
 import { api, errorMessage } from "@/lib/api"
 import { Button } from "@/components/ui/button"
 import { Card } from "@/components/ui/card"
@@ -86,7 +86,7 @@ export default function SettingsPage() {
       {/* Header */}
       <motion.div variants={itemVariants}>
         <h1 className="hand text-4xl sm:text-5xl font-bold flex items-center gap-2">
-          Pengaturan Akun ⚙️
+          Pengaturan Akun <FiSettings className="h-8 w-8" aria-hidden="true" />
         </h1>
         <p className="scrawl text-muted text-xl mt-1">
           Kelola profil pengguna, preferensi bahasa, dan kuota analisis.
@@ -169,7 +169,11 @@ export default function SettingsPage() {
                     }`}
                 >
                   {provider === "credential" ? "Email Password" : provider}
-                  {isConnected ? <FiCheck className="h-3.5 w-3.5" /> : "—"}
+                  {isConnected ? (
+                    <FiCheck className="h-3.5 w-3.5" aria-label="terhubung" />
+                  ) : (
+                    <FiMinus className="h-3.5 w-3.5" aria-label="belum terhubung" />
+                  )}
                 </span>
               )
             })}
@@ -184,7 +188,7 @@ export default function SettingsPage() {
             <FiZap className="h-4 w-4 text-red" /> Kuota Analisis Bulanan
           </h3>
           <p className="hand mt-1 text-4xl font-bold text-ink">
-            {data.quota.quota === null ? "♾︎ Unlimited Pro" : `${data.quota.remaining} / ${data.quota.quota}`}
+            {data.quota.quota === null ? "∞ Unlimited Pro" :`${data.quota.remaining} / ${data.quota.quota}`}
           </p>
           <p className="text-muted text-xs mt-1">
             Tanggal Reset Kuota:{" "}

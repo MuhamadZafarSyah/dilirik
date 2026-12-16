@@ -292,6 +292,31 @@ textarea:focus-visible:not(.outline-none) {
   .label {
     @apply font-scrawl text-xl text-muted;
   }
+  /* Blok skeleton: bentuknya meniru konten asli, shimmer berhenti di prefers-reduced-motion */
+  .bone {
+    background: linear-gradient(
+      110deg,
+      var(--color-line) 30%,
+      color-mix(in srgb, var(--color-line) 40%, var(--color-paper)) 50%,
+      var(--color-line) 70%
+    );
+    background-size: 200% 100%;
+    animation: bone-shimmer 1.6s linear infinite;
+    opacity: 0.7;
+  }
+  @keyframes bone-shimmer {
+    from {
+      background-position: 200% 0;
+    }
+    to {
+      background-position: -200% 0;
+    }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .bone {
+      animation: none;
+    }
+  }
   .card {
     @apply rounded-[14px] border border-line bg-panel shadow-paper;
   }
