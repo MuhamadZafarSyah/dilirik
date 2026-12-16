@@ -26,7 +26,7 @@ export type AnalyticsEventMap = {
 	/** Unduhan berkas hasil. */
 	export_downloaded: {
 		format: "txt" | "docx" | "pdf"
-		module: "analysis" | "cover_letter" | "cv"
+		module: "analysis" | "cover_letter" | "cv" | "interview"
 	}
 	/** Pengguna menabrak batas kuota — sinyal utama kesiapan monetisasi. */
 	quota_exceeded: { module: "analysis" | "interview" | "cover_letter" }

@@ -157,7 +157,7 @@ model Application {
   id            String            @id @default(cuid())
   userId        String
   jobPostingId  String
-  cvId          String
+  cvId          String? // opsional: lamaran lama yang diimpor ke tracker boleh tanpa CV
   coverLetterId String?
   status        ApplicationStatus @default(DISIMPAN)
   matchScore    Int?
@@ -168,7 +168,7 @@ model Application {
 
   user        User         @relation(fields: [userId], references: [id], onDelete: Cascade)
   jobPosting  JobPosting   @relation(fields: [jobPostingId], references: [id], onDelete: Cascade)
-  cv          Cv           @relation(fields: [cvId], references: [id], onDelete: Cascade)
+  cv          Cv?          @relation(fields: [cvId], references: [id], onDelete: SetNull)
   coverLetter CoverLetter? @relation(fields: [coverLetterId], references: [id], onDelete: SetNull)
   analyses    Analysis[]
 

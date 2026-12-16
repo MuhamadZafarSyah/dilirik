@@ -366,7 +366,7 @@ function describeUnprovenGap(gap: Gap): { explanation: string; advice: string } 
   const scope = gap.severity === "must" ? "syarat wajib" : "nilai tambah"
   const searchedText =
     terms.length > 0
-      ? ` Istilah yang dicari di CV: ${terms.join(", ")} — tidak satu pun muncul di daftar skill, kalimat pengalaman, maupun pencapaian.`
+      ? ` Istilah yang dicari di CV: ${terms.join(", ")}. Tidak satu pun muncul di daftar skill, kalimat pengalaman, maupun pencapaian.`
       : " Setelah menyisir daftar skill, kalimat pengalaman, dan pencapaian, tidak ada jejaknya."
 
   return {
@@ -461,8 +461,8 @@ export function promoteHintedGaps(
       type: "presentation" as const,
       fixability: "fixable_by_editing" as const,
       evidenceQuote: best.quote,
-      explanation: `Lowongan memakai istilah "${gap.skill}", dan CV tidak pernah menuliskannya persis begitu. Tapi faktanya ADA: "${trimQuote(best.quote)}". Jadi ini bukan soal kemampuan, melainkan soal kata yang tidak pernah muncul — termasuk di mata filter ATS yang mencocokkan istilah secara harfiah.`,
-      advice: `Sebut "${gap.skill}" secara eksplisit di baris yang sudah ada itu, di samping ${best.hint.term}, dan tambahkan ke daftar skill. Tidak ada fakta baru yang perlu dikarang — hanya menamai yang sudah dikerjakan.`,
+      explanation: `Lowongan memakai istilah "${gap.skill}", dan CV tidak pernah menuliskannya persis begitu. Tapi faktanya ADA: "${trimQuote(best.quote)}". Jadi ini bukan soal kemampuan, melainkan soal kata yang tidak pernah muncul, termasuk di mata filter ATS yang mencocokkan istilah secara harfiah.`,
+      advice: `Sebut "${gap.skill}" secara eksplisit di baris yang sudah ada itu, di samping ${best.hint.term}, dan tambahkan ke daftar skill. Tidak ada fakta baru yang perlu dikarang, cukup menamai yang sudah dikerjakan.`,
     }
   })
 }
@@ -485,7 +485,7 @@ export function repairTemplateGaps(gaps: Gap[]): Gap[] {
       explanation,
       advice:
         gap.fixability === "fixable_by_editing"
-          ? `Faktanya sudah ada di CV — sebut ${gap.skill} secara eksplisit di baris yang relevan agar terbaca manusia maupun ATS.`
+          ? `Faktanya sudah ada di CV. Sebut ${gap.skill} secara eksplisit di baris yang relevan agar terbaca manusia maupun ATS.`
           : advice,
     }
   })
