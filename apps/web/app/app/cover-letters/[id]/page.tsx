@@ -17,6 +17,7 @@ import { api, errorMessage } from "@/lib/api"
 import { useI18n } from "@/lib/i18n"
 import { getJobDetails } from "@/components/cover-letters/cover-letter-card"
 import { ConfirmDialog } from "@/components/ui/confirm-dialog"
+import { CoverLetterDetailSkeleton } from "@/components/ui/skeletons"
 import { useToast } from "@/components/ui/toast"
 
 type CoverLetterDetail = {
@@ -134,13 +135,7 @@ export default function CoverLetterDetailPage({
     }
   }
 
-  if (loading) {
-    return (
-      <div className="py-20 text-center text-muted font-bold animate-pulse">
-        {lang === "id" ? "Memuat surat lamaran..." : "Loading cover letter..."}
-      </div>
-    )
-  }
+  if (loading) return <CoverLetterDetailSkeleton />
 
   if (error || !coverLetter) {
     return (

@@ -3,8 +3,9 @@
 import { useState } from "react"
 import Link from "next/link"
 import { useRouter } from "next/navigation"
-import { FiArrowLeft, FiSearch, FiZap } from "react-icons/fi"
+import { FiArrowLeft, FiPlus, FiSearch, FiZap } from "react-icons/fi"
 import { Button } from "@/components/ui/button"
+import { AddApplicationModal } from "@/components/applications/add-application-modal"
 import { KanbanBoard } from "@/components/applications/kanban-board"
 import { useI18n } from "@/lib/i18n"
 
@@ -12,6 +13,7 @@ export default function ApplicationsPage() {
   const router = useRouter()
   const { lang, t } = useI18n()
   const [search, setSearch] = useState("")
+  const [addOpen, setAddOpen] = useState(false)
 
   return (
     <div className="fixed inset-0 z-[100] bg-paper flex flex-col h-screen w-screen overflow-hidden text-ink">
@@ -51,6 +53,9 @@ export default function ApplicationsPage() {
 
         {/* Right Action Button */}
         <div className="flex items-center gap-3 shrink-0">
+          <Button variant="outline" size="sm" icon={<FiPlus />} onClick={() => setAddOpen(true)}>
+            {lang === "id" ? "Tambah lamaran" : "Add application"}
+          </Button>
           <Link href="/app/analyze">
             <Button variant="danger" size="sm" icon={<FiZap />} tape="red">
               + {t("newAnalysis")}
@@ -61,8 +66,10 @@ export default function ApplicationsPage() {
 
       {/* Main Dedicated Kanban Workspace */}
       <main className="h-[calc(100vh-64px)] w-full p-4 md:p-6 overflow-hidden flex flex-col">
-        <KanbanBoard searchQuery={search} />
+        <KanbanBoard searchQuery={search} onAdd={() => setAddOpen(true)} />
       </main>
+
+      <AddApplicationModal open={addOpen} onOpenChange={setAddOpen} lang={lang} />
     </div>
   )
 }

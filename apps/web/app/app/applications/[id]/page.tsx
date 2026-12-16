@@ -11,6 +11,8 @@ import { Button } from "@/components/ui/button"
 import { Card, Sticky } from "@/components/ui/card"
 import { ConfirmDialog } from "@/components/ui/confirm-dialog"
 import { StatusBadge } from "@/components/ui/status-badge"
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
+import { useCvOptions } from "@/lib/picker-queries"
 import { useI18n } from "@/lib/i18n"
 import { useToast } from "@/components/ui/toast"
 
@@ -20,8 +22,8 @@ type AppDetail = {
   notes: string | null
   matchScore: number | null
   appliedAt: string | null
-  cv: { id: string; title: string; version: number }
-  jobPosting: { id: string; parsedJson: JobParsed }
+  cv: { id: string; title: string; version: number } | null
+  jobPosting: { id: string; parsedJson: JobParsed; sourceUrl?: string | null }
   analyses: Array<{ id: string; matchScore: number; createdAt: string }>
 }
 
@@ -43,20 +45,34 @@ export default function ApplicationDetailPage({ params }: { params: Promise<{ id
     },
   })
   const item = itemQuery.data ?? null
+  const cvsQuery = useCvOptions()
+  const cvs = cvsQuery.data ?? []
   const notes = notesDraft ?? item?.notes ?? ""
 
   const updateMutation = useMutation({
-    mutationFn: async (payload: { status?: ApplicationStatus; notes?: string }) => {
+    mutationFn: async (payload: { status?: ApplicationStatus; notes?: string; cvId?: string | null }) => {
       const { data } = await api.patch<{ application: AppDetail }>(`/api/applications/${id}`, payload)
       return data.application
     },
-    onSuccess: (updated) => {
+    onSuccess: (updated, vars) => {
       queryClient.setQueryData(["application", id], (prev: AppDetail | undefined) =>
         prev ? { ...prev, ...updated } : updated
       )
+      // Relasi cv tidak ikut di respons PATCH: ambil ulang bila CV diubah
+      if (vars.cvId !== undefined) queryClient.invalidateQueries({ queryKey: ["application", id] })
       queryClient.invalidateQueries({ queryKey: ["applications"] })
-      toast("Status lamaran berhasil diperbarui!", "success")
+      toast(
+        vars.cvId !== undefined
+          ? vars.cvId
+            ? "CV dipasang ke lamaran."
+            : "CV dilepas dari lamaran."
+          : vars.notes !== undefined
+            ? "Catatan disimpan."
+            : "Status lamaran berhasil diperbarui!",
+        "success"
+      )
     },
+    onError: (err) => toast(errorMessage(err), "error"),
   })
 
   const deleteMutation = useMutation({
@@ -88,7 +104,7 @@ export default function ApplicationDetailPage({ params }: { params: Promise<{ id
   const savingNotes = updateMutation.isPending && updateMutation.variables?.notes !== undefined
   const error = updateMutation.error ? errorMessage(updateMutation.error) : null
 
-  function update(payload: { status?: ApplicationStatus; notes?: string }) {
+  function update(payload: { status?: ApplicationStatus; notes?: string; cvId?: string | null }) {
     updateMutation.mutate(payload)
   }
 
@@ -110,6 +126,16 @@ export default function ApplicationDetailPage({ params }: { params: Promise<{ id
           <h1 className="hand text-4xl sm:text-5xl font-bold mt-1 text-ink">
             {item.jobPosting.parsedJson.jobTitle || "Posisi Tanpa Judul"}
           </h1>
+          {item.jobPosting.sourceUrl && (
+            <a
+              href={item.jobPosting.sourceUrl}
+              target="_blank"
+              rel="noreferrer"
+              className="label text-xs text-blue hover:underline mt-1 inline-block font-bold"
+            >
+              Buka link lowongan
+            </a>
+          )}
         </div>
         <StatusBadge status={item.status} lang={lang} />
       </div>
@@ -146,7 +172,7 @@ export default function ApplicationDetailPage({ params }: { params: Promise<{ id
             <p className="scrawl text-lg font-bold">
               🎙️ Ada jadwal interview? Latihan dulu bareng pewawancara AI biar makin siap.
             </p>
-            <Link href={`/app/interview/new?cvId=${item.cv.id}&jobId=${item.jobPosting.id}`}>
+            <Link href={`/app/interview/new?${item.cv ? `cvId=${item.cv.id}&` : ""}jobId=${item.jobPosting.id}`}>
               <Button variant="primary" icon={<FiMic />}>
                 Mulai Latihan Interview
               </Button>
@@ -161,9 +187,44 @@ export default function ApplicationDetailPage({ params }: { params: Promise<{ id
           <h3 className="label text-xs font-bold uppercase tracking-wider text-muted mb-2">
             CV yang Digunakan
           </h3>
-          <Link href={`/app/cv/${item.cv.id}`} className="hand text-2xl font-bold text-ink hover:text-blue transition-colors block">
-            {item.cv.title} (v{item.cv.version}) 📄
-          </Link>
+          {item.cv ? (
+            <Link href={`/app/cv/${item.cv.id}`} className="hand text-2xl font-bold text-ink hover:text-blue transition-colors block">
+              {item.cv.title} (v{item.cv.version}) 📄
+            </Link>
+          ) : (
+            <p className="scrawl text-muted text-base">Belum ada CV yang dipasang.</p>
+          )}
+          <div className="mt-3 flex flex-wrap items-center gap-2">
+            <Select
+              value={item.cv?.id ?? ""}
+              onValueChange={(cvId) => update({ cvId })}
+              disabled={cvsQuery.isLoading || cvs.length === 0}
+            >
+              <SelectTrigger
+                aria-label={item.cv ? "Ganti CV" : "Pasang CV"}
+                className="w-full bg-paper border-2 border-line text-xs font-semibold rounded-xl focus:border-ink sm:w-auto sm:min-w-52"
+              >
+                <SelectValue placeholder={cvs.length === 0 && !cvsQuery.isLoading ? "Belum ada CV" : "Pasang CV"} />
+              </SelectTrigger>
+              <SelectContent>
+                {cvs.map((c) => (
+                  <SelectItem key={c.id} value={c.id}>
+                    {c.title} (v{c.version})
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+            {item.cv && (
+              <Button size="sm" variant="ghost" onClick={() => update({ cvId: null })} className="text-red hover:bg-red/10">
+                Lepas CV
+              </Button>
+            )}
+            {cvs.length === 0 && !cvsQuery.isLoading && (
+              <Link href="/app/cv/new" className="label text-xs font-bold text-blue hover:underline">
+                Tambah CV
+              </Link>
+            )}
+          </div>
           {item.matchScore !== null && (
             <div className="mt-3 pt-3 border-t border-line flex items-center justify-between">
               <span className="scrawl text-muted text-sm font-bold">Skor Kecocokan AI:</span>

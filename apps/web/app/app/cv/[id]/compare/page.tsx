@@ -5,10 +5,12 @@ import Link from "next/link"
 import { useSearchParams } from "next/navigation"
 import { motion } from "framer-motion"
 import { useQuery } from "@tanstack/react-query"
+import { FiAlignLeft, FiInfo, FiLayout } from "react-icons/fi"
 import { api } from "@/lib/api"
 import { useI18n } from "@/lib/i18n"
 import { CvDesignPanel } from "@/components/pdf/cv-design-panel"
 import { DownloadCvMenu } from "@/components/pdf/download-cv-menu"
+import { CompareSkeleton } from "@/components/ui/skeletons"
 
 type CvVersion = {
   id: string
@@ -43,7 +45,7 @@ function ComparePageInner({ id }: { id: string }) {
 
   if (!otherId) return <p className="text-red">Parameter ?with=cvId dibutuhkan.</p>
   const data = compareQuery.data
-  if (!data) return <p className="scrawl text-2xl">{t("loading")}</p>
+  if (!data) return <CompareSkeleton />
 
   const hasDesign = Boolean(data.before.fileKey || data.after.fileKey)
   const effectiveMode = hasDesign ? mode : "text"
@@ -61,7 +63,7 @@ function ComparePageInner({ id }: { id: string }) {
             {t("compare")}: {data.before.title}
           </h1>
           <p className="scrawl text-muted mt-1 text-lg">
-            v{data.before.version} → v{data.after.version} — lihat perubahannya langsung di desain aslinya ✨
+            v{data.before.version} → v{data.after.version}: lihat perubahannya langsung di desain aslinya
           </p>
         </div>
         <Link href={`/app/cv/${id}`} className="label text-sm underline">
@@ -73,19 +75,20 @@ function ComparePageInner({ id }: { id: string }) {
         <div className="border-line bg-panel shadow-paper inline-flex items-center gap-1 rounded-lg border-2 p-1">
           {(
             [
-              ["design", "🎨 Desain (PDF)"],
-              ["text", "📝 Teks"],
+              ["design", "Desain (PDF)", FiLayout],
+              ["text", "Teks", FiAlignLeft],
             ] as const
-          ).map(([value, label]) => (
+          ).map(([value, label, Icon]) => (
             <button
               key={value}
               type="button"
               onClick={() => setMode(value)}
               aria-pressed={effectiveMode === value}
-              className={`label rounded-md px-4 py-1.5 text-xs font-bold uppercase transition-colors ${
+              className={`label inline-flex items-center gap-1.5 rounded-md px-4 py-1.5 text-xs font-bold uppercase transition-colors ${
                 effectiveMode === value ? "bg-ink text-paper shadow-paper" : "text-muted hover:bg-line/40"
               }`}
             >
+              <Icon aria-hidden="true" />
               {label}
             </button>
           ))}
@@ -127,8 +130,9 @@ function ComparePageInner({ id }: { id: string }) {
         ))}
       </div>
 
-      <p className="text-muted text-xs">
-        💡 Panel di atas merender file desain asli tiap versi — DOCX otomatis dikonversi ke PDF, jadi yang kamu lihat sama persis dengan hasil download. Versi tanpa file desain ditampilkan sebagai teks.
+      <p className="text-muted flex gap-1.5 text-xs">
+        <FiInfo className="mt-0.5 shrink-0" aria-hidden="true" />
+        Panel di atas merender file desain asli tiap versi. DOCX otomatis dikonversi ke PDF, jadi yang kamu lihat sama persis dengan hasil download. Versi tanpa file desain ditampilkan sebagai teks.
       </p>
     </div>
   )
