@@ -3,10 +3,12 @@
 import { useEffect, useState } from "react"
 import dynamic from "next/dynamic"
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
+import { FiEdit3 } from "react-icons/fi"
 import { api, errorMessage } from "@/lib/api"
 import { Button } from "@/components/ui/button"
 import { Card } from "@/components/ui/card"
 import { CopyButton } from "@/components/ui/copy-button"
+import { StepReviseSkeleton } from "@/components/ui/skeletons"
 import {
   applySuggestionToText,
   squash,
@@ -130,7 +132,7 @@ export function StepRevise({ session, patch }: { session: SessionDetail; patch: 
   const error = loadError ?? (saveMutation.error ? errorMessage(saveMutation.error) : null)
 
   if (loadError && !cvFull) return <p className="text-red text-xs font-semibold">{loadError}</p>
-  if (!cvFull || !analysis) return <p className="scrawl text-2xl">Memuat…</p>
+  if (!cvFull || !analysis) return <StepReviseSkeleton />
 
   const changed = squash(text) !== squash(cvFull.rawText)
 
@@ -157,9 +159,11 @@ export function StepRevise({ session, patch }: { session: SessionDetail; patch: 
   return (
     <div className="space-y-6">
       <div>
-        <h2 className="hand text-3xl font-bold">Langkah 4 — Revisi teks CV ✏︎</h2>
+        <h2 className="hand flex items-center gap-2 text-3xl font-bold">
+          Langkah 4: Revisi teks CV <FiEdit3 className="h-6 w-6" aria-hidden="true" />
+        </h2>
         <p className="text-muted text-sm mt-0.5">
-          Teks CV DITIMPA jadi <span className="font-bold text-ink">versi baru</span> — versi lama tetap aman untuk compare.
+          Teks CV DITIMPA jadi <span className="font-bold text-ink">versi baru</span>. Versi lama tetap aman untuk compare.
           {isDocxSource
             ? " File .docx asli kamu juga ikut direvisi otomatis TANPA mengubah desain, font, dan tabel."
             : " Tampilan/struktur datanya tidak diubah."}

@@ -4,7 +4,7 @@ import { useState, type ReactNode } from "react"
 import { FiCheck, FiCopy } from "react-icons/fi"
 import { Button, type ButtonSize, type ButtonVariant } from "@/components/ui/button"
 
-/** Tombol salin ke clipboard dengan feedback "✓ Tersalin". */
+/** Tombol salin ke clipboard dengan feedback "Tersalin!" dan ikon centang. */
 export function CopyButton({
   text,
   label = "Salin Teks",
@@ -34,8 +34,7 @@ export function CopyButton({
     }
   }
 
-  // Jika label sudah mengandung emoji (misal "📋 Salin"), jangan tambah icon default
-  const defaultIcon = icon ?? (typeof label === "string" && label.includes("📋") ? null : <FiCopy />)
+  const defaultIcon = icon ?? <FiCopy aria-hidden="true" />
 
   return (
     <Button

@@ -1,4 +1,6 @@
 import type { CvStructured, Gap, JobParsed, SessionStep, Suggestion } from "@dilirik/shared"
+import type { IconType } from "react-icons"
+import { FiCrosshair, FiEdit3, FiTrendingUp } from "react-icons/fi"
 
 export type SessionDetail = {
   id: string
@@ -33,9 +35,16 @@ export type AnalysisDetail = {
 }
 
 export const FIXABILITY_LABELS: Record<string, string> = {
-  fixable_by_editing: "✏︎ bisa dijawab revisi teks",
-  requires_experience: "🧗 butuh pengalaman nyata",
-  fit_constraint: "🧩 faktor kecocokan",
+  fixable_by_editing: "bisa dijawab revisi teks",
+  requires_experience: "butuh pengalaman nyata",
+  fit_constraint: "faktor kecocokan",
+}
+
+/** Ikon pendamping label di atas: pena = bisa ditulis ulang, grafik naik = perlu pengalaman, sasaran = soal kecocokan. */
+export const FIXABILITY_ICONS: Record<string, IconType> = {
+  fixable_by_editing: FiEdit3,
+  requires_experience: FiTrendingUp,
+  fit_constraint: FiCrosshair,
 }
 
 export function squash(text: string) {

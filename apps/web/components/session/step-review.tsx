@@ -2,7 +2,7 @@
 
 import { useEffect, useRef } from "react"
 import Link from "next/link"
-import { FiAlertTriangle, FiEdit3, FiFileText } from "react-icons/fi"
+import { FiAlertTriangle, FiCompass, FiEdit3, FiFileText } from "react-icons/fi"
 
 import { Skeleton } from "boneyard-js/react"
 import { useQuery, useQueryClient } from "@tanstack/react-query"
@@ -13,7 +13,20 @@ import { Card, Sticky } from "@/components/ui/card"
 import { ScoreGauge } from "@/components/ui/gauge"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { useI18n } from "@/lib/i18n"
-import { FIXABILITY_LABELS, type AnalysisDetail, type Patch, type SessionDetail } from "./types"
+import { FIXABILITY_ICONS, FIXABILITY_LABELS, type AnalysisDetail, type Patch, type SessionDetail } from "./types"
+
+/** Label "bisa diperbaiki lewat apa" untuk satu gap, dengan ikon yang mewakili jenisnya. */
+function FixabilityNote({ fixability }: { fixability: string }) {
+  const label = FIXABILITY_LABELS[fixability]
+  if (!label) return null
+  const Icon = FIXABILITY_ICONS[fixability]
+  return (
+    <p className="label text-muted text-[10px] uppercase font-bold inline-flex items-center gap-1">
+      {Icon ? <Icon aria-hidden="true" /> : null}
+      {label}
+    </p>
+  )
+}
 
 export function StepReview({ session, patch }: { session: SessionDetail; patch: Patch }) {
   const { t } = useI18n()
@@ -184,7 +197,9 @@ export function StepReview({ session, patch }: { session: SessionDetail; patch: 
           {/* Catatan jujur Dilirik */}
           {careerNote && (
             <Sticky tone="yellow" className="space-y-1">
-              <p className="label text-xs font-bold uppercase">🧭 Catatan Jujur Dilirik</p>
+              <p className="label text-xs font-bold uppercase inline-flex items-center gap-1.5">
+                <FiCompass aria-hidden="true" /> Catatan Jujur Dilirik
+              </p>
               <p className="text-xs leading-relaxed font-medium">{careerNote}</p>
             </Sticky>
           )}
@@ -206,9 +221,7 @@ export function StepReview({ session, patch }: { session: SessionDetail; patch: 
                       {t("realGap")} · {gap.skill}
                       {gap.severity ? ` · ${gap.severity === "must" ? "WAJIB" : "NICE-TO-HAVE"}` : ""}
                     </span>
-                    {gap.fixability && FIXABILITY_LABELS[gap.fixability] && (
-                      <p className="label text-muted text-[10px] uppercase font-bold">{FIXABILITY_LABELS[gap.fixability]}</p>
-                    )}
+                    {gap.fixability && <FixabilityNote fixability={gap.fixability} />}
                     <p className="text-xs leading-relaxed font-medium">{gap.explanation}</p>
                     <div className="pt-1 border-t border-red/30 text-xs font-bold text-ink">
                       Saran Jujur: {gap.advice}
@@ -221,9 +234,7 @@ export function StepReview({ session, patch }: { session: SessionDetail; patch: 
                       {t("presentationGap")} · {gap.skill}
                       {gap.severity ? ` · ${gap.severity === "must" ? "WAJIB" : "NICE-TO-HAVE"}` : ""}
                     </span>
-                    {gap.fixability && FIXABILITY_LABELS[gap.fixability] && (
-                      <p className="label text-muted text-[10px] uppercase font-bold">{FIXABILITY_LABELS[gap.fixability]}</p>
-                    )}
+                    {gap.fixability && <FixabilityNote fixability={gap.fixability} />}
                     <p className="text-xs leading-relaxed font-medium">{gap.explanation}</p>
                     <div className="pt-1 border-t border-yellow/40 text-xs font-bold text-ink">
                       Cara Menonjolkan: {gap.advice}
@@ -266,7 +277,7 @@ export function StepReview({ session, patch }: { session: SessionDetail; patch: 
                 {suggestions.length === 0 ? (
                   <Card className="py-6 text-center">
                     <p className="text-muted text-xs">
-                      Tidak ada revisi teks yang jujur DAN relevan untuk lowongan ini — lihat catatan jujur di atas. Memoles kalimat tidak akan menolong di sini; guardrail sengaja tidak memaksakan saran.
+                      Tidak ada revisi teks yang jujur DAN relevan untuk lowongan ini. Lihat catatan jujur di atas. Memoles kalimat tidak akan menolong di sini; guardrail sengaja tidak memaksakan saran.
                     </p>
                   </Card>
                 ) : (
