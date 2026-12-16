@@ -5,12 +5,14 @@ import Link from "next/link"
 import { useRouter } from "next/navigation"
 import type { CvStructured } from "@dilirik/shared"
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
+import { FiAlignLeft, FiLayout } from "react-icons/fi"
 import { api, errorMessage } from "@/lib/api"
 import { CvDesignPanel } from "@/components/pdf/cv-design-panel"
 import { DownloadCvMenu } from "@/components/pdf/download-cv-menu"
 import { Button } from "@/components/ui/button"
 import { Card, Sticky } from "@/components/ui/card"
 import { ConfirmDialog } from "@/components/ui/confirm-dialog"
+import { CvDetailSkeleton } from "@/components/ui/skeletons"
 import { useToast } from "@/components/ui/toast"
 import { useI18n } from "@/lib/i18n"
 
@@ -75,7 +77,7 @@ export default function CvDetailPage({ params }: { params: Promise<{ id: string 
   const cv = cvQuery.data ?? null
   const siblings = versionsQuery.data ?? []
 
-  if (!cv) return <p className="scrawl text-2xl">{t("loading")}</p>
+  if (!cv) return <CvDetailSkeleton />
   const s = cv.structuredJson
   // Section dinamis dari CV user (Bahasa, Sertifikasi, Proyek, dll) — guard utk data lama
   const extraSections = (s.sections ?? []).filter((sec) => sec.items.length > 0)
@@ -191,19 +193,20 @@ export default function CvDetailPage({ params }: { params: Promise<{ id: string 
               <div className="border-line bg-panel inline-flex items-center gap-1 rounded-lg border-2 p-1">
                 {(
                   [
-                    ["design", "🎨 Desain asli"],
-                    ["text", "📝 Teks"],
+                    ["design", "Desain asli", FiLayout],
+                    ["text", "Teks", FiAlignLeft],
                   ] as const
-                ).map(([value, label]) => (
+                ).map(([value, label, Icon]) => (
                   <button
                     key={value}
                     type="button"
                     onClick={() => setDesignTab(value)}
                     aria-pressed={designTab === value}
-                    className={`label rounded-md px-3 py-1 text-xs font-bold uppercase transition-colors ${
+                    className={`label inline-flex items-center gap-1.5 rounded-md px-3 py-1 text-xs font-bold uppercase transition-colors ${
                       designTab === value ? "bg-ink text-paper" : "text-muted hover:bg-line/40"
                     }`}
                   >
+                    <Icon aria-hidden="true" />
                     {label}
                   </button>
                 ))}

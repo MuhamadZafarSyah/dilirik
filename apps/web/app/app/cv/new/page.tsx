@@ -70,7 +70,9 @@ export default function NewCvPage() {
       </Link>
 
       <div>
-        <h1 className="hand text-4xl sm:text-5xl font-bold">Tambah Master CV 📄</h1>
+        <h1 className="hand flex items-center gap-2 text-4xl font-bold sm:text-5xl">
+          Tambah Master CV <FiFileText className="h-8 w-8" aria-hidden="true" />
+        </h1>
         <p className="scrawl text-muted text-lg mt-1">
           Upload file CV (PDF/DOCX) atau paste teks mentahnya. AI akan mengekstrak struktur skill & pengalamannya.
         </p>

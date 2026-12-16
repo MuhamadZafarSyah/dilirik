@@ -16,13 +16,26 @@ import {
   FiMessageSquare,
   FiZap,
   FiChevronDown,
+  FiCheck,
+  FiFileText,
+  FiList,
+  FiShield,
+  FiStar,
+  FiTarget,
+  FiThumbsUp,
+  FiTrendingUp,
+  FiUser,
+  FiVolume2,
 } from "react-icons/fi"
+import type { IconType } from "react-icons"
 import { scoreTone, type InterviewStatus } from "@dilirik/shared"
 import { api, errorMessage } from "@/lib/api"
 import { Button } from "@/components/ui/button"
 import { Card, Sticky, Polaroid } from "@/components/ui/card"
 import { ScoreGauge } from "@/components/ui/gauge"
 import { ConfirmDialog } from "@/components/ui/confirm-dialog"
+import { DownloadInterviewPdfButton } from "@/components/pdf/download-interview-pdf-button"
+import { InterviewResultSkeleton } from "@/components/ui/skeletons"
 import { useToast } from "@/components/ui/toast"
 import { useI18n } from "@/lib/i18n"
 import { cn } from "@/lib/utils"
@@ -45,11 +58,11 @@ type SessionDetail = {
   feedbackJson: Feedback | null
 }
 
-function getScoreRank(score: number) {
-  if (score >= 90) return { rank: "🏆 S-TIER MAESTRO", color: "bg-yellow/40 text-ink border-yellow/80" }
-  if (score >= 75) return { rank: "⭐ A-TIER SOLID", color: "bg-green/20 text-green border-green/50" }
-  if (score >= 60) return { rank: "🛡️ B-TIER PROSPECT", color: "bg-blue/20 text-blue border-blue/50" }
-  return { rank: "💪 C-TIER RECRUIT", color: "bg-red/20 text-red border-red/50" }
+function getScoreRank(score: number): { rank: string; icon: IconType; color: string } {
+  if (score >= 90) return { rank: "S-TIER MAESTRO", icon: FiAward, color: "bg-yellow/40 text-ink border-yellow/80" }
+  if (score >= 75) return { rank: "A-TIER SOLID", icon: FiStar, color: "bg-green/20 text-green border-green/50" }
+  if (score >= 60) return { rank: "B-TIER PROSPECT", icon: FiShield, color: "bg-blue/20 text-blue border-blue/50" }
+  return { rank: "C-TIER RECRUIT", icon: FiTrendingUp, color: "bg-red/20 text-red border-red/50" }
 }
 
 export default function InterviewResultPage({ params }: { params: Promise<{ id: string }> }) {
@@ -96,11 +109,12 @@ export default function InterviewResultPage({ params }: { params: Promise<{ id: 
     }
   }, [feedbackMutation, session])
 
-  if (detailQuery.isLoading) return <p className="scrawl text-2xl text-center py-20">Memuat Hasil Latihan…</p>
+  if (detailQuery.isLoading) return <InterviewResultSkeleton />
   if (!session) return <p className="scrawl text-2xl text-center py-20">{lang === "id" ? "Sesi tidak ditemukan." : "Session not found."}</p>
 
   const feedback = session.feedbackJson
   const rank = feedback ? getScoreRank(feedback.overallScore) : null
+  const RankIcon = rank?.icon
   const durationMin = Math.round(session.durationSec / 60)
 
   return (
@@ -110,16 +124,34 @@ export default function InterviewResultPage({ params }: { params: Promise<{ id: 
         <Link href="/app/interview" className="label text-xs font-bold text-muted hover:text-ink flex items-center gap-1">
           <FiArrowLeft /> {lang === "id" ? "Semua Riwayat Latihan" : "All Practice History"}
         </Link>
-        <Button variant="outline" size="sm" icon={<FiTrash2 />} onClick={() => setConfirmDelete(true)}>
-          {lang === "id" ? "Hapus Sesi" : "Delete Session"}
-        </Button>
+        <div className="flex flex-wrap items-center justify-end gap-2">
+          {feedback && (
+            <DownloadInterviewPdfButton
+              data={{
+                title: session.title,
+                dateLabel: new Date(session.createdAt).toLocaleDateString(lang === "id" ? "id-ID" : "en-US", {
+                  day: "numeric",
+                  month: "long",
+                  year: "numeric",
+                }),
+                durationMin,
+                lang,
+                feedback,
+                transcript: Array.isArray(session.transcriptJson) ? session.transcriptJson : [],
+              }}
+            />
+          )}
+          <Button variant="outline" size="sm" icon={<FiTrash2 />} onClick={() => setConfirmDelete(true)}>
+            {lang === "id" ? "Hapus Sesi" : "Delete Session"}
+          </Button>
+        </div>
       </div>
 
       {/* Main Title & Gamified Badges */}
       <div className="space-y-2">
         <div className="flex flex-wrap items-center gap-2">
-          <span className="label bg-yellow/40 border border-yellow/70 text-ink px-3 py-1 rounded-full text-xs font-bold uppercase tracking-wider">
-            🎙️ Sesi Interview Suara Live
+          <span className="label bg-yellow/40 border border-yellow/70 text-ink px-3 py-1 rounded-full text-xs font-bold uppercase tracking-wider flex items-center gap-1">
+            <FiMic className="h-3.5 w-3.5" aria-hidden="true" /> Sesi Interview Suara Live
           </span>
           {session.durationSec > 0 && (
             <span className="label bg-panel border border-line text-muted px-3 py-1 rounded-full text-xs font-bold uppercase flex items-center gap-1">
@@ -137,7 +169,7 @@ export default function InterviewResultPage({ params }: { params: Promise<{ id: 
             <FiMic className="h-8 w-8" />
           </div>
           <h2 className="hand text-3xl font-bold">
-            {lang === "id" ? "Sesi Ini Belum Selesai Ditandingkan! ⚡" : "This Match Session Isn't Finished Yet! ⚡"}
+            {lang === "id" ? "Sesi Ini Belum Selesai Ditandingkan!" : "This Match Session Isn't Finished Yet!"}
           </h2>
           <p className="scrawl text-muted text-lg max-w-md mx-auto">
             {lang === "id"
@@ -157,7 +189,9 @@ export default function InterviewResultPage({ params }: { params: Promise<{ id: 
       {/* Generating Feedback Loader State */}
       {session.status === "ENDED" && !feedback && (
         <Card tape="blue" className="p-8 text-center space-y-3">
-          <div className="inline-block  text-3xl">✨</div>
+          <div className="inline-block bg-blue/20 text-ink rounded-full p-3">
+            <FiFileText className="h-7 w-7" aria-hidden="true" />
+          </div>
           <h2 className="hand text-3xl font-bold">
             {feedbackMutation.isPending
               ? lang === "id" ? "AI Coach Sedang Menilai Performa Kamu..." : "AI Coach is Scoring Your Performance..."
@@ -169,7 +203,7 @@ export default function InterviewResultPage({ params }: { params: Promise<{ id: 
           {!feedbackMutation.isPending && (
             <div className="pt-2">
               <Button variant="primary" size="lg" icon={<FiZap />} onClick={() => feedbackMutation.mutate()}>
-                {lang === "id" ? "✨ Buat Feedback Sekarang" : "✨ Generate Feedback Now"}
+                {lang === "id" ? "Buat Feedback Sekarang" : "Generate Feedback Now"}
               </Button>
             </div>
           )}
@@ -190,7 +224,8 @@ export default function InterviewResultPage({ params }: { params: Promise<{ id: 
 
             <div className="flex-1 text-center sm:text-left space-y-3">
               <div className="flex flex-wrap justify-center sm:justify-start items-center gap-2">
-                <span className={cn("label px-3 py-1 rounded-full text-xs font-bold uppercase border", rank?.color)}>
+                <span className={cn("label px-3 py-1 rounded-full text-xs font-bold uppercase border inline-flex items-center gap-1", rank?.color)}>
+                  {RankIcon ? <RankIcon aria-hidden="true" /> : null}
                   {rank?.rank}
                 </span>
                 <span className="label bg-ink text-paper px-3 py-1 rounded-full text-xs font-bold uppercase">
@@ -211,7 +246,7 @@ export default function InterviewResultPage({ params }: { params: Promise<{ id: 
             {/* Strengths */}
             <Sticky tone="green" rotate={-0.8} className="p-6 space-y-3">
               <div className="flex items-center gap-2 border-b border-green/30 pb-2">
-                <span className="text-2xl">💪</span>
+                <FiThumbsUp className="text-green h-6 w-6" aria-hidden="true" />
                 <h3 className="hand text-2xl font-bold text-ink">
                   {lang === "id" ? "Pencapaian & Poin Bagus" : "What Went Well"}
                 </h3>
@@ -219,7 +254,7 @@ export default function InterviewResultPage({ params }: { params: Promise<{ id: 
               <ul className="space-y-2">
                 {feedback.strengths.map((s, i) => (
                   <li key={i} className="flex items-start gap-2 text-xs font-medium text-ink">
-                    <span className="text-green font-bold shrink-0 mt-0.5">✓</span>
+                    <FiCheck className="text-green shrink-0 mt-0.5" aria-hidden="true" />
                     <span>{s}</span>
                   </li>
                 ))}
@@ -229,7 +264,7 @@ export default function InterviewResultPage({ params }: { params: Promise<{ id: 
             {/* Improvements */}
             <Sticky tone="red" rotate={0.8} className="p-6 space-y-3">
               <div className="flex items-center gap-2 border-b border-red/30 pb-2">
-                <span className="text-2xl">🎯</span>
+                <FiTarget className="text-red h-6 w-6" aria-hidden="true" />
                 <h3 className="hand text-2xl font-bold text-ink">
                   {lang === "id" ? "Area Upgrade Skill" : "Needs Practice"}
                 </h3>
@@ -238,7 +273,7 @@ export default function InterviewResultPage({ params }: { params: Promise<{ id: 
                 {feedback.improvements.map((imp, i) => (
                   <li key={i} className="space-y-1 text-xs">
                     <p className="font-bold text-ink flex items-center gap-1.5">
-                      <span className="text-red font-bold">⚡</span> {imp.point}
+                      <FiTrendingUp className="text-red shrink-0" aria-hidden="true" /> {imp.point}
                     </p>
                     <p className="p-2.5 bg-paper/80 border border-line rounded-lg font-mono text-[11px] text-muted italic">
                       “{imp.example}”
@@ -254,7 +289,7 @@ export default function InterviewResultPage({ params }: { params: Promise<{ id: 
             <div className="space-y-4">
               <div className="flex items-center justify-between">
                 <h2 className="hand text-sm md:text-3xl font-bold text-ink flex items-center gap-2">
-                  📝 {lang === "id" ? "Review Pertanyaan demi Pertanyaan" : "Per-Question Review Breakdown"}
+                  <FiList className="shrink-0" aria-hidden="true" /> {lang === "id" ? "Review Pertanyaan demi Pertanyaan" : "Per-Question Review Breakdown"}
                 </h2>
                 <span className="label bg-yellow/40 text-ink px-2.5 py-0.5 rounded text-xs font-bold">
                   {feedback.questionReviews.length} Pertanyaan
@@ -302,7 +337,7 @@ export default function InterviewResultPage({ params }: { params: Promise<{ id: 
           <Button variant="outline" size="sm" icon={<FiMessageSquare />} onClick={() => setShowTranscript((v) => !v)}>
             {showTranscript
               ? lang === "id" ? "Sembunyikan Transkrip percakapan" : "Hide Audio Transcript"
-              : lang === "id" ? "Lihat Transkrip Percakapan Lengkap 💬" : "Show Full Audio Transcript 💬"}
+              : lang === "id" ? "Lihat Transkrip Percakapan Lengkap" : "Show Full Audio Transcript"}
           </Button>
 
           <AnimatePresence>
@@ -331,8 +366,9 @@ export default function InterviewResultPage({ params }: { params: Promise<{ id: 
                               : "bg-ink text-paper border-ink ml-auto",
                           )}
                         >
-                          <span className="label text-[10px] uppercase font-bold block opacity-80">
-                            {isInterviewer ? "🎙️ Pewawancara AI" : "🙋 Kamu"}
+                          <span className="label text-[10px] uppercase font-bold flex items-center gap-1 opacity-80">
+                            {isInterviewer ? <FiVolume2 aria-hidden="true" /> : <FiUser aria-hidden="true" />}
+                            {isInterviewer ? "Pewawancara AI" : "Kamu"}
                           </span>
                           <p className="leading-relaxed font-medium">{entry.text}</p>
                         </div>

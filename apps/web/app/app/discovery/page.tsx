@@ -5,7 +5,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import { Skeleton } from "boneyard-js/react"
 import { motion } from "framer-motion"
 import { useState, useEffect, Suspense } from "react"
-import { FiBell, FiInfo, FiSearch, FiSliders } from "react-icons/fi"
+import { FiBell, FiInfo, FiMapPin, FiSearch, FiSliders, FiStar } from "react-icons/fi"
 import { JobMatchCard, type JobMatchView } from "@/components/discovery/job-match-card"
 import {
   DiscoveryFilterDrawer,
@@ -233,10 +233,13 @@ function DiscoveryContent() {
     },
     onSuccess: ({ id, action, data }) => {
       if (action === "analyze") {
-        toast(
-          "Lowongan disiapkan untuk analisis. Analisis penuh memakai kuota analisis.",
-          "success",
-        )
+        // Lowongan sudah disalin ke daftar lowongan; buka sesi analisis dengan CV & lowongan ini.
+        const jobPostingId = typeof data.jobPostingId === "string" ? data.jobPostingId : null
+        if (jobPostingId && activeCvId) {
+          router.push(`/app/analyze?cvId=${activeCvId}&jobId=${jobPostingId}`)
+        } else {
+          toast("Lowongan disimpan ke daftar Lowongan. Buka menu Analisis untuk mencocokkannya.", "success")
+        }
       } else if (action === "save") {
         toast("Disimpan ke tracker", "success")
       } else if (action === "unsave") {
@@ -382,7 +385,7 @@ function DiscoveryContent() {
                   <SelectContent>
                     {cvs.map((cv) => (
                       <SelectItem key={cv.id} value={cv.id}>
-                        📄 {cv.title} (v{cv.version})
+                        {cv.title} (v{cv.version})
                       </SelectItem>
                     ))}
                   </SelectContent>
@@ -449,8 +452,8 @@ function DiscoveryContent() {
               </span>
             )}
             {customFilters.locations.map((loc) => (
-              <span key={loc} className="px-2.5 py-0.5 rounded-md bg-paper border border-line font-medium text-ink">
-                📍 {loc}
+              <span key={loc} className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-md bg-paper border border-line font-medium text-ink">
+                <FiMapPin className="h-3 w-3" aria-hidden="true" /> {loc}
               </span>
             ))}
             {customFilters.seniority && (
@@ -532,7 +535,8 @@ function DiscoveryContent() {
                   filterTab === "top" ? "bg-yellow text-ink font-bold" : "text-muted hover:text-ink",
                 )}
               >
-                ★ Top Picks ({activeMatches.filter((m) => m.isTopPick).length})
+                <FiStar className="mr-1 inline h-3.5 w-3.5 align-[-2px]" aria-hidden="true" />
+                Top Picks ({activeMatches.filter((m) => m.isTopPick).length})
               </button>
               <button
                 type="button"
@@ -576,7 +580,7 @@ function DiscoveryContent() {
           {/* Empty State / AI Note */}
           {activeResult.meta.curationNote && (
             <div className="p-3 rounded-xl bg-paper border border-line text-xs text-ink leading-relaxed flex items-start gap-2">
-              <span className="text-yellow shrink-0">💡</span>
+              <FiInfo className="text-ink mt-0.5 shrink-0" aria-hidden="true" />
               <p>{activeResult.meta.curationNote}</p>
             </div>
           )}

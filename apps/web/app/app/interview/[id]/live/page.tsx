@@ -4,7 +4,7 @@ import { use, useEffect, useRef, useState } from "react"
 import { useRouter } from "next/navigation"
 import { useQuery } from "@tanstack/react-query"
 import { motion } from "framer-motion"
-import { FiMic, FiMicOff, FiPhoneOff, FiVolume2, FiMessageSquare, FiZap } from "react-icons/fi"
+import { FiCheck, FiClipboard, FiMic, FiMicOff, FiPhoneOff, FiVolume2, FiMessageSquare, FiZap } from "react-icons/fi"
 import { api } from "@/lib/api"
 import { track } from "@/lib/analytics/track"
 import { Button } from "@/components/ui/button"
@@ -61,11 +61,11 @@ function VoiceVisualizer({
               : "Microphone Muted"
             : interviewerSpeaking
               ? lang === "id"
-                ? "🗣️ Pewawancara AI Bicara..."
-                : "🗣️ AI Interviewer Speaking..."
+                ? "Pewawancara AI Bicara..."
+                : "AI Interviewer Speaking..."
               : lang === "id"
-                ? "🎙️ Giliran Kamu Bicara"
-                : "🎙️ Your Turn to Speak"}
+                ? "Giliran Kamu Bicara"
+                : "Your Turn to Speak"}
         </span>
       </div>
 
@@ -115,9 +115,13 @@ function VoiceVisualizer({
                 : "bg-yellow/40 border-ink"
           )}
         >
-          <span className="text-4xl select-none">
-            {muted ? "🔇" : interviewerSpeaking ? "🗣️" : "🎙️"}
-          </span>
+          {muted ? (
+            <FiMicOff className="text-red h-10 w-10" aria-hidden="true" />
+          ) : interviewerSpeaking ? (
+            <FiVolume2 className="text-blue h-10 w-10" aria-hidden="true" />
+          ) : (
+            <FiMic className="text-ink h-10 w-10" aria-hidden="true" />
+          )}
 
 
         </motion.div>
@@ -195,7 +199,7 @@ export default function InterviewLivePage({ params }: { params: Promise<{ id: st
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-line pb-4">
         <div>
           <h1 className="hand text-3xl sm:text-4xl font-bold text-ink flex items-center gap-2">
-            🎙️ {session?.title ?? "Sesi Interview Suara"}
+            <FiMic className="h-7 w-7 shrink-0" aria-hidden="true" /> {session?.title ?? "Sesi Interview Suara"}
           </h1>
           <p className="scrawl text-muted text-lg mt-0.5">
             {lang === "id" ? "Bicara langsung dengan AI secara real-time" : "Speak out loud with real-time AI"}
@@ -213,25 +217,25 @@ export default function InterviewLivePage({ params }: { params: Promise<{ id: st
       {live.phase === "idle" && (
         <Card tape="yellow" pin className="space-y-4 p-6 sm:p-8">
           <h2 className="hand text-2xl font-bold text-ink flex items-center gap-2">
-            📋 {lang === "id" ? "Petunjuk Sebelum Mulai Arena" : "Before You Start"}
+            <FiClipboard className="h-5 w-5" aria-hidden="true" /> {lang === "id" ? "Petunjuk Sebelum Mulai Arena" : "Before You Start"}
           </h2>
           <ul className="space-y-2 text-xs sm:text-sm text-ink font-medium">
             <li className="flex items-start gap-2">
-              <span className="text-green font-bold">✓</span>
+              <FiCheck className="text-green mt-0.5 shrink-0" aria-hidden="true" />
               <span>{lang === "id" ? "Gunakan earphone / headphone dan tempat yang tenang." : "Use headphones & find a quiet environment."}</span>
             </li>
             <li className="flex items-start gap-2">
-              <span className="text-green font-bold">✓</span>
-              <span>{lang === "id" ? "Pewawancara AI akan menyapa terlebih dahulu — jawab dengan suara seperti interview sungguhan." : "AI interviewer speaks first — answer out loud naturally."}</span>
+              <FiCheck className="text-green mt-0.5 shrink-0" aria-hidden="true" />
+              <span>{lang === "id" ? "Pewawancara AI akan menyapa terlebih dahulu. Jawab dengan suara seperti interview sungguhan." : "AI interviewer speaks first. Answer out loud naturally."}</span>
             </li>
             <li className="flex items-start gap-2">
-              <span className="text-green font-bold">✓</span>
+              <FiCheck className="text-green mt-0.5 shrink-0" aria-hidden="true" />
               <span>{lang === "id" ? "Sesi akan tersimpan otomatis saat pewawancara menutup percakapan." : "Session transcript will save automatically when done."}</span>
             </li>
           </ul>
           <div className="pt-2 flex justify-center">
             <Button variant="danger" size="lg" icon={<FiMic />} tape="red" onClick={() => void live.start()} className="w-full sm:w-auto px-8">
-              {lang === "id" ? "🔥 Mulai Interview Suara Live" : "🔥 Start Live Voice Interview"}
+              {lang === "id" ? "Mulai Interview Suara Live" : "Start Live Voice Interview"}
             </Button>
           </div>
         </Card>
@@ -240,8 +244,8 @@ export default function InterviewLivePage({ params }: { params: Promise<{ id: st
       {/* Phase 2: Connecting */}
       {live.phase === "connecting" && (
         <Card tape="blue" className="text-center py-10 space-y-3">
-          <motion.div animate={{ scale: [1, 1.15, 1] }} transition={{ repeat: Infinity, duration: 1.2 }} className="text-4xl inline-block">
-            🎙️
+          <motion.div animate={{ scale: [1, 1.15, 1] }} transition={{ repeat: Infinity, duration: 1.2 }} className="inline-block">
+            <FiMic className="h-10 w-10" aria-hidden="true" />
           </motion.div>
           <p className="hand text-2xl font-bold text-ink">
             {lang === "id" ? "Menghubungkan ke Pewawancara AI…" : "Connecting to AI Interviewer…"}
@@ -293,8 +297,9 @@ export default function InterviewLivePage({ params }: { params: Promise<{ id: st
                           : "bg-paper border-line text-ink ml-auto"
                       )}
                     >
-                      <span className="label text-[10px] font-bold uppercase tracking-wider block text-muted">
-                        {isAi ? (lang === "id" ? "🗣️ Pewawancara AI" : "🗣️ AI Interviewer") : (lang === "id" ? "🎙️ Kamu" : "🎙️ You")}
+                      <span className="label text-[10px] font-bold uppercase tracking-wider flex items-center gap-1 text-muted">
+                        {isAi ? <FiVolume2 aria-hidden="true" /> : <FiMic aria-hidden="true" />}
+                        {isAi ? (lang === "id" ? "Pewawancara AI" : "AI Interviewer") : (lang === "id" ? "Kamu" : "You")}
                       </span>
                       <p className="font-semibold leading-relaxed">{entry.text}</p>
                     </div>
@@ -317,7 +322,7 @@ export default function InterviewLivePage({ params }: { params: Promise<{ id: st
                 disabled={live.phase !== "live"}
                 className="font-bold border-2 border-ink shadow-paper"
               >
-                {lang === "id" ? "⚡ Selesai Menjawab" : "⚡ Done Speaking"}
+                {lang === "id" ? "Selesai Menjawab" : "Done Speaking"}
               </Button>
             )}
 
