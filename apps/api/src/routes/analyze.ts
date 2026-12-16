@@ -66,7 +66,7 @@ analyzeRouter.post("/:id/apply", async (req, res, next) => {
       throw new HttpError(
         400,
         "NO_CHANGES",
-        "Teks CV belum berubah — terapkan minimal satu revisi dulu sebelum menyimpan versi baru",
+        "Teks CV belum berubah. Terapkan minimal satu revisi dulu sebelum menyimpan versi baru.",
       )
     }
 

@@ -14,7 +14,7 @@ function getGeminiClient(): GoogleGenAI {
     throw new HttpError(
       503,
       "INTERVIEW_UNAVAILABLE",
-      "Fitur latihan interview belum aktif — GEMINI_API_KEY belum di-set di server",
+      "Fitur latihan interview belum aktif: GEMINI_API_KEY belum di-set di server",
     )
   }
   if (!client) client = new GoogleGenAI({ apiKey: env.GEMINI_API_KEY })
@@ -33,7 +33,7 @@ export async function createEphemeralToken(): Promise<{ token: string; expireAt:
     },
   })
   if (!authToken.name) {
-    throw new HttpError(502, "INTERVIEW_TOKEN_FAILED", "Gagal membuat token sesi interview — coba lagi")
+    throw new HttpError(502, "INTERVIEW_TOKEN_FAILED", "Gagal membuat token sesi interview. Coba lagi.")
   }
   return { token: authToken.name, expireAt }
 }

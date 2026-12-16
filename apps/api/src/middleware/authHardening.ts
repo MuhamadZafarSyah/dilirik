@@ -37,7 +37,7 @@ async function captchaGate(req: Request, res: Response, next: NextFunction) {
     logger.warn({ path: req.path, ip: getClientIp(req), reason: result.reason }, "captcha rejected")
     res.status(403).json({
       error: "CAPTCHA_FAILED",
-      message: "Verifikasi keamanan gagal — muat ulang halaman lalu coba lagi",
+      message: "Verifikasi keamanan gagal. Muat ulang halaman lalu coba lagi.",
     })
     return
   }
