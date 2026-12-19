@@ -269,3 +269,14 @@ export const COVER_LETTER_TEMPLATE_LABELS: Record<
     },
   },
 }
+
+/**
+ * Suara Gemini Live per pewawancara, disesuaikan dengan jenis kelamin karakternya:
+ * Kak Laras dan Bu Sekar perempuan, Pak Dimas dan Pak Hendra laki-laki.
+ */
+export const INTERVIEW_PERSONA_VOICES: Record<InterviewPersona, string> = {
+  SANTAI: "Aoede",
+  NETRAL: "Charon",
+  TEGAS: "Kore",
+  MENEKAN: "Orus",
+}

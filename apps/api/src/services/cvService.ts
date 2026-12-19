@@ -1,6 +1,12 @@
 import { prisma } from "@dilirik/db"
 import { parseCv } from "@dilirik/ai"
-import { cvStructuredSchema, PICKER_LIMIT, type CvStructured, type PaginationQuery } from "@dilirik/shared"
+import {
+  cvStructuredSchema,
+  PICKER_LIMIT,
+  type CvStructured,
+  type PaginationQuery,
+  type PickerQuery,
+} from "@dilirik/shared"
 import { notFound } from "../middleware/errorHandler"
 import { pageMeta, toSkipTake } from "../lib/pagination"
 import { detectLanguage } from "./detectLanguage"
@@ -66,6 +72,22 @@ export async function listCvOptions(userId: string) {
     take: PICKER_LIMIT,
     select: cvListSelect,
   })
+}
+
+/** Pemilih CV per halaman, dengan pencarian judul dan item terpilih. */
+export async function pickCvs(userId: string, query: PickerQuery) {
+  const where = {
+    userId,
+    ...(query.q ? { title: { contains: query.q, mode: "insensitive" as const } } : {}),
+  }
+  const [cvs, total, selected] = await Promise.all([
+    prisma.cv.findMany({ where, orderBy: [{ createdAt: "desc" }], ...toSkipTake(query), select: cvListSelect }),
+    prisma.cv.count({ where }),
+    query.selected
+      ? prisma.cv.findFirst({ where: { id: query.selected, userId }, select: cvListSelect })
+      : null,
+  ])
+  return { cvs, meta: pageMeta(query, total), selected }
 }
 
 /** Versi lain dalam satu keluarga CV (tanpa CV yang sedang dibuka). */

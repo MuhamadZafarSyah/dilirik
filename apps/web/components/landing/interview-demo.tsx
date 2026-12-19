@@ -1,11 +1,26 @@
 "use client"
 
 import { useEffect, useRef, useState } from "react"
+import Image from "next/image"
 import { motion, useInView, useReducedMotion } from "framer-motion"
-import { FiMessageSquare, FiMic, FiMicOff, FiPhoneOff, FiRotateCcw, FiZap } from "react-icons/fi"
-import { INTERVIEW_MAX_DURATION_SEC } from "@dilirik/shared"
+import {
+  FiCheck,
+  FiMessageSquare,
+  FiMic,
+  FiMicOff,
+  FiPhoneOff,
+  FiRotateCcw,
+  FiStar,
+  FiTarget,
+  FiThumbsUp,
+  FiTrendingUp,
+  FiZap,
+} from "react-icons/fi"
+import { INTERVIEW_MAX_DURATION_SEC, INTERVIEW_PERSONAS, type InterviewPersona } from "@dilirik/shared"
+import { INTERVIEWERS, type Interviewer } from "@/components/interview/interviewer-carousel"
 import { cn } from "@/lib/utils"
-import { PenScore } from "./pen"
+import { Sticky } from "@/components/ui/card"
+import { ScoreGauge } from "@/components/ui/gauge"
 import { Reveal, SplitText } from "./reveal"
 import { sampleJobTitle } from "./sample"
 
@@ -86,11 +101,21 @@ function SoundBars({ speaking, tone, flip }: { speaking: boolean; tone: string; 
   )
 }
 
-function Microphone({ turn, speaking, muted }: { turn: "ai" | "kamu"; speaking: boolean; muted: boolean }) {
+function Stage({
+  turn,
+  speaking,
+  muted,
+  person,
+}: {
+  turn: "ai" | "kamu"
+  speaking: boolean
+  muted: boolean
+  person: Interviewer
+}) {
   const ai = turn === "ai"
   const tone = ai ? "bg-blue" : "bg-green"
   return (
-    <div className="flex flex-col items-center gap-4 py-4">
+    <div className="flex flex-col items-center gap-2 py-4">
       <p
         className={cn(
           "scrawl flex items-center gap-2 rounded-xl border px-4 py-1 text-lg leading-snug font-bold transition-colors duration-300",
@@ -98,33 +123,35 @@ function Microphone({ turn, speaking, muted }: { turn: "ai" | "kamu"; speaking: 
         )}
       >
         <span className={cn("h-2 w-2 rounded-full", muted ? "bg-red" : tone)} />
-        {muted ? "Mikrofon dimatikan" : ai ? "Pewawancara AI bicara" : "Giliran kamu bicara"}
+        {muted ? "Mikrofon dimatikan" : ai ? `${person.name} bicara` : "Giliran kamu bicara"}
       </p>
 
       <div className="flex items-center gap-5 sm:gap-7">
         <SoundBars speaking={speaking} tone={tone} flip />
-        <div className="relative grid h-24 w-24 place-items-center">
-          {/* Gelombang yang menyebar tiap dentuman, hanya selama ada yang bicara. */}
-          {speaking && (
-            <motion.span
-              key={turn}
-              initial={{ scale: 1, opacity: 0.45 }}
-              animate={{ scale: 1.55, opacity: 0 }}
-              transition={{ duration: 1.1, repeat: Infinity, ease: "easeOut" }}
-              className={cn("absolute inset-0 rounded-full", tone)}
-            />
-          )}
-          <motion.span
+        {/* Karakternya mengangguk hanya saat dia yang bicara. */}
+        <div className="relative">
+          <motion.div
             initial={false}
-            animate={speaking ? { scale: [1, 1.12, 1.02, 1.09, 1] } : { scale: 1 }}
-            transition={speaking ? { duration: 1.1, repeat: Infinity, ease: "easeInOut" } : { duration: 0.25 }}
+            animate={speaking && ai ? { y: [0, -6, 0, -3, 0] } : { y: 0 }}
+            transition={speaking && ai ? { duration: 0.9, repeat: Infinity } : { duration: 0.25 }}
+            className="relative size-32 sm:size-36"
+          >
+            <Image
+              src={`/interviewers/${person.persona.toLowerCase()}.svg`}
+              alt=""
+              fill
+              unoptimized
+              className="object-contain object-bottom"
+            />
+          </motion.div>
+          <span
             className={cn(
-              "relative grid h-full w-full place-items-center rounded-full border-4 text-4xl shadow-paper transition-colors duration-300",
-              muted ? "border-red/60 bg-[#f6ddd0]" : ai ? "border-blue bg-[#d3dae0]" : "border-ink bg-[#f9df9c]"
+              "absolute right-0 bottom-0 grid size-9 place-items-center rounded-full border-2 border-ink bg-panel shadow-paper",
+              muted ? "text-pen" : "text-ink"
             )}
           >
-            {muted ? <FiMicOff className="h-9 w-9 text-pen" /> : "🎙️"}
-          </motion.span>
+            {muted ? <FiMicOff className="size-4" /> : <FiMic className="size-4" />}
+          </span>
         </div>
         <SoundBars speaking={speaking} tone={tone} />
       </div>
@@ -139,7 +166,7 @@ const controlClass =
  * Ruang interview versi demo, meniru app/interview/[id]/live. Semua tombolnya
  * berfungsi; Mute Mic sekaligus menghentikan demo bagi yang terganggu gerak.
  */
-function InterviewRoom() {
+function InterviewRoom({ person }: { person: Interviewer }) {
   const roomRef = useRef<HTMLDivElement>(null)
   const transcriptRef = useRef<HTMLDivElement>(null)
   const muteRef = useRef<HTMLButtonElement>(null)
@@ -251,7 +278,7 @@ function InterviewRoom() {
           )}
         >
           <div aria-hidden>
-            <Microphone turn={current.role} speaking={speaking} muted={muted} />
+            <Stage turn={current.role} speaking={speaking} muted={muted} person={person} />
 
             <div className="rounded-2xl border border-line bg-panel p-4 shadow-paper">
               <div className="flex items-center justify-between border-b border-line pb-2">
@@ -277,7 +304,7 @@ function InterviewRoom() {
                     )}
                   >
                     <p className="scrawl text-base leading-tight font-bold text-ink/75">
-                      {message.role === "ai" ? "Pewawancara AI" : "Kamu"}
+                      {message.role === "ai" ? person.name : "Kamu"}
                     </p>
                     <p className="mt-0.5 min-h-[3em] text-[0.9375rem] leading-normal font-semibold">{message.text}</p>
                   </motion.div>
@@ -321,38 +348,52 @@ function InterviewRoom() {
 
         <div
           className={cn(
-            "col-start-1 row-start-1 flex min-w-0 flex-col justify-center gap-6 py-6 transition-opacity duration-500",
+            "col-start-1 row-start-1 flex min-w-0 flex-col justify-center gap-4 py-4 transition-opacity duration-500",
             !finished && "invisible opacity-0"
           )}
         >
-          <div className="flex items-center gap-5">
-            <PenScore key={String(finished)} score={76} />
-            <p className="text-2xl leading-tight font-extrabold tracking-tight">
-              Umpan balik
-              <span className="mt-1 block text-base font-normal tracking-normal text-ink/80">
-                Skor contoh untuk Nadia
+          {/* Versi ringkas halaman hasil sungguhan (app/interview/[id]): skor, rangkuman, dua catatan. */}
+          <div className="flex flex-col items-center gap-4 rounded-2xl border-2 border-line bg-panel p-4 text-center shadow-paper sm:flex-row sm:text-left">
+            <ScoreGauge key={String(finished)} score={76} size={136} showLabel={false} className="shrink-0" />
+            <div className="min-w-0">
+              <span className="label inline-flex items-center gap-1 rounded-full border border-green/50 bg-green/20 px-2.5 py-0.5 text-xs font-bold text-green">
+                <FiStar aria-hidden /> A-TIER SOLID
               </span>
-            </p>
+              <p className="hand mt-1 text-2xl leading-tight font-bold">Rangkuman performa latihan</p>
+              <p className="mt-1 text-sm leading-snug text-muted">
+                Jawabanmu jelas dan relevan, tapi hasil kerjanya belum disebut.
+              </p>
+            </div>
           </div>
-          <dl className="grid gap-5 sm:grid-cols-2">
-            <div>
-              <dt className="text-lg font-extrabold">Sudah bagus</dt>
-              <dd className="mt-1 leading-relaxed text-ink/80">
-                Alasan memilih angka simpan jelas dan langsung menjawab pertanyaan.
-              </dd>
-            </div>
-            <div>
-              <dt className="text-lg font-extrabold">Perlu diperbaiki</dt>
-              <dd className="mt-1 leading-relaxed text-ink/80">
-                Sebutkan hasilnya. Apa yang berubah setelah jadwal konten resep ditambah?
-              </dd>
-            </div>
-          </dl>
+
+          <div className="grid gap-3 sm:grid-cols-2">
+            <Sticky tone="green" rotate={-0.8} className="space-y-2">
+              <p className="hand flex items-center gap-2 text-xl font-bold">
+                <FiThumbsUp aria-hidden className="size-5 shrink-0 text-green" /> Poin bagus
+              </p>
+              <p className="flex items-start gap-2 text-sm leading-snug font-medium">
+                <FiCheck aria-hidden className="mt-0.5 shrink-0 text-green" />
+                Alasan memilih angka simpan langsung menjawab pertanyaan.
+              </p>
+            </Sticky>
+            <Sticky tone="red" rotate={0.8} className="space-y-2">
+              <p className="hand flex items-center gap-2 text-xl font-bold">
+                <FiTarget aria-hidden className="size-5 shrink-0 text-red" /> Area upgrade
+              </p>
+              <p className="flex items-start gap-2 text-sm leading-snug font-medium">
+                <FiTrendingUp aria-hidden className="mt-0.5 shrink-0 text-red" />
+                Sebutkan hasilnya.
+              </p>
+              <p className="rounded-lg border border-line bg-paper/80 p-2 text-xs leading-snug text-muted italic">
+                “Setelah jadwal resep ditambah, yang berubah adalah…”
+              </p>
+            </Sticky>
+          </div>
           <button
             ref={replayRef}
             type="button"
             onClick={replay}
-            className={cn(controlClass, "self-start border-ink/25 bg-panel hover:border-ink")}
+            className={cn(controlClass, "self-center border-ink/25 bg-panel hover:border-ink")}
           >
             <FiRotateCcw aria-hidden className="h-4 w-4" />
             Ulangi percakapan
@@ -363,7 +404,44 @@ function InterviewRoom() {
   )
 }
 
+/** Pilihan pewawancara di landing; ruang demo di sebelahnya langsung berganti orang. */
+function PersonaPicker({ value, onChange }: { value: InterviewPersona; onChange: (value: InterviewPersona) => void }) {
+  return (
+    <div role="group" aria-label="Pilih pewawancara untuk demo" className="mt-6 grid max-w-[30rem] grid-cols-4 gap-2">
+      {INTERVIEW_PERSONAS.map((persona) => {
+        const person = INTERVIEWERS[persona]
+        const selected = persona === value
+        return (
+          <button
+            key={persona}
+            type="button"
+            aria-pressed={selected}
+            onClick={() => onChange(persona)}
+            className={cn(
+              "flex min-w-0 cursor-pointer flex-col items-center rounded-xl border-2 px-1 pt-1 pb-2 transition-[border-color,background-color,opacity]",
+              selected ? "border-ink bg-paper" : "border-transparent opacity-60 hover:opacity-100"
+            )}
+          >
+            <span className="relative block aspect-square w-full">
+              <Image
+                src={`/interviewers/${persona.toLowerCase()}.svg`}
+                alt=""
+                fill
+                unoptimized
+                className="object-contain object-bottom"
+              />
+            </span>
+            <span className="hand mt-1 block text-base leading-none font-bold whitespace-nowrap">{person.name}</span>
+            <span className="mt-1 text-xs font-semibold text-ink/75 capitalize">{persona.toLowerCase()}</span>
+          </button>
+        )
+      })}
+    </div>
+  )
+}
+
 export function InterviewDemo() {
+  const [persona, setPersona] = useState<InterviewPersona>("NETRAL")
   return (
     <section
       id="interview"
@@ -387,12 +465,13 @@ export function InterviewDemo() {
               Pilih pewawancara yang santai, netral, tegas, atau menekan. Satu sesi paling lama{" "}
               {INTERVIEW_MAX_DURATION_SEC / 60} menit, lalu kamu menerima umpan balik tertulis.
             </p>
+            <PersonaPicker value={persona} onChange={setPersona} />
           </Reveal>
         </div>
 
         <figure className="min-w-0">
           <Reveal>
-            <InterviewRoom />
+            <InterviewRoom person={INTERVIEWERS[persona]} />
           </Reveal>
           <figcaption className="mt-3 text-sm text-ink/75">
             <span className="sr-only">

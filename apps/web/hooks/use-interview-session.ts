@@ -21,6 +21,7 @@ type EndReason = "user" | "closing" | "timeout" | "connection";
 type TokenResponse = {
   token: string;
   model: string;
+  voiceName?: string;
   systemPrompt: string;
   language: string;
   maxDurationSec: number;
@@ -161,6 +162,7 @@ export function useInterviewSession(sessionId: string) {
       await client.connect({
         token: data.token,
         model: data.model,
+        voiceName: data.voiceName,
         systemInstruction: data.systemPrompt,
         language: data.language,
         callbacks: {

@@ -1,6 +1,6 @@
 import { prisma } from "@dilirik/db"
 import { parseJob } from "@dilirik/ai"
-import { PICKER_LIMIT, type PaginationQuery } from "@dilirik/shared"
+import { PICKER_LIMIT, type PaginationQuery, type PickerQuery } from "@dilirik/shared"
 import { notFound } from "../middleware/errorHandler"
 import { pageMeta, toSkipTake } from "../lib/pagination"
 
@@ -42,6 +42,37 @@ export async function listJobOptions(userId: string) {
     const parsed = (parsedJson ?? {}) as { jobTitle?: string; company?: string | null }
     return { ...job, parsedJson: { jobTitle: parsed.jobTitle, company: parsed.company } }
   })
+}
+
+type JobOptionRow = { id: string; parsedJson: unknown; createdAt: Date }
+
+function trimJobOption({ parsedJson, ...job }: JobOptionRow) {
+  const parsed = (parsedJson ?? {}) as { jobTitle?: string; company?: string | null }
+  return { ...job, parsedJson: { jobTitle: parsed.jobTitle, company: parsed.company } }
+}
+
+const jobOptionSelect = { id: true, parsedJson: true, createdAt: true } as const
+
+/** Pemilih lowongan per halaman, dengan pencarian judul/perusahaan dan item terpilih. */
+export async function pickJobs(userId: string, query: PickerQuery) {
+  const where = {
+    userId,
+    ...(query.q
+      ? {
+          OR: (["jobTitle", "company"] as const).map((key) => ({
+            parsedJson: { path: [key], string_contains: query.q, mode: "insensitive" as const },
+          })),
+        }
+      : {}),
+  }
+  const [jobs, total, selected] = await Promise.all([
+    prisma.jobPosting.findMany({ where, orderBy: { createdAt: "desc" }, ...toSkipTake(query), select: jobOptionSelect }),
+    prisma.jobPosting.count({ where }),
+    query.selected
+      ? prisma.jobPosting.findFirst({ where: { id: query.selected, userId }, select: jobOptionSelect })
+      : null,
+  ])
+  return { jobs: jobs.map(trimJobOption), meta: pageMeta(query, total), selected: selected && trimJobOption(selected) }
 }
 
 /** Cek kepemilikan tanpa menarik rawText/parsedJson. */

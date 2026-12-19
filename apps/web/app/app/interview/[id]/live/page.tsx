@@ -3,13 +3,15 @@
 import { use, useEffect, useRef, useState } from "react"
 import { useRouter } from "next/navigation"
 import { useQuery } from "@tanstack/react-query"
-import { motion } from "framer-motion"
+import Image from "next/image"
+import { motion, useReducedMotion } from "framer-motion"
 import { FiCheck, FiClipboard, FiMic, FiMicOff, FiPhoneOff, FiVolume2, FiMessageSquare, FiZap } from "react-icons/fi"
 import { api } from "@/lib/api"
 import { track } from "@/lib/analytics/track"
 import { Button } from "@/components/ui/button"
 import { Card, Sticky } from "@/components/ui/card"
 import { ConfirmDialog } from "@/components/ui/confirm-dialog"
+import { INTERVIEWERS, type Interviewer } from "@/components/interview/interviewer-carousel"
 import { useInterviewSession, type TranscriptEntry } from "@/hooks/use-interview-session"
 import { useI18n } from "@/lib/i18n"
 import { cn } from "@/lib/utils"
@@ -27,13 +29,16 @@ function VoiceVisualizer({
   micLevel,
   muted,
   lang,
+  person,
 }: {
+  person: Interviewer
   interviewerSpeaking: boolean
   micLevel: number
   muted: boolean
   lang: "id" | "en"
 }) {
   const bars = [0.4, 0.7, 1.0, 0.6, 0.9, 0.5, 0.8]
+  const still = useReducedMotion()
 
   return (
     <div className="flex flex-col items-center justify-center space-y-4 py-4">
@@ -61,8 +66,8 @@ function VoiceVisualizer({
               : "Microphone Muted"
             : interviewerSpeaking
               ? lang === "id"
-                ? "Pewawancara AI Bicara..."
-                : "AI Interviewer Speaking..."
+                ? `${person.name} sedang bicara...`
+                : `${person.name} is speaking...`
               : lang === "id"
                 ? "Giliran Kamu Bicara"
                 : "Your Turn to Speak"}
@@ -70,7 +75,7 @@ function VoiceVisualizer({
       </div>
 
       {/* Center Avatar & Dynamic Waveform */}
-      <div className="relative flex items-center justify-center gap-4 sm:gap-6 h-36">
+      <div className="relative flex items-center justify-center gap-3 sm:gap-6">
         {/* Left Soundwave Bars */}
         <div className="flex items-center gap-1.5 h-16">
           {bars.slice(0, 3).map((factor, i) => {
@@ -93,38 +98,43 @@ function VoiceVisualizer({
           })}
         </div>
 
-        {/* Center Pulsing Circle */}
-        <motion.div
-          animate={{
-            scale: muted
-              ? 1
-              : interviewerSpeaking
-                ? [1, 1.08, 1]
-                : 1 + micLevel * 0.35,
-          }}
-          transition={{
-            duration: interviewerSpeaking ? 0.6 : 0.08,
-            repeat: interviewerSpeaking ? Infinity : 0,
-          }}
-          className={cn(
-            "relative flex h-24 w-24 items-center justify-center rounded-full border-4 border-ink shadow-paper transition-colors",
-            muted
-              ? "bg-red/10 border-red/60"
-              : interviewerSpeaking
-                ? "bg-blue/20 border-blue"
-                : "bg-yellow/40 border-ink"
-          )}
-        >
-          {muted ? (
-            <FiMicOff className="text-red h-10 w-10" aria-hidden="true" />
-          ) : interviewerSpeaking ? (
-            <FiVolume2 className="text-blue h-10 w-10" aria-hidden="true" />
-          ) : (
-            <FiMic className="text-ink h-10 w-10" aria-hidden="true" />
-          )}
-
-
-        </motion.div>
+        {/* Pewawancara: mengangguk saat bicara, sedikit condong mengikuti suaramu saat mendengar. */}
+        <div className="relative">
+          <motion.div
+            animate={
+              still || muted
+                ? { y: 0, scale: 1 }
+                : interviewerSpeaking
+                  ? { y: [0, -7, 0, -3, 0], scale: 1 }
+                  : { y: 0, scale: 1 + Math.min(micLevel, 0.6) * 0.12 }
+            }
+            transition={interviewerSpeaking && !still ? { duration: 0.9, repeat: Infinity } : { duration: 0.12 }}
+            className="relative size-44 origin-bottom sm:size-56"
+          >
+            <Image
+              src={`/interviewers/${person.persona.toLowerCase()}.svg`}
+              alt={`${person.name}, ${person.role[lang]}`}
+              fill
+              priority
+              unoptimized
+              className="object-contain object-bottom"
+            />
+          </motion.div>
+          <span
+            className={cn(
+              "absolute right-0 bottom-0 grid size-11 place-items-center rounded-full border-2 border-ink bg-panel shadow-paper",
+              muted ? "text-red" : interviewerSpeaking ? "text-blue" : "text-ink"
+            )}
+          >
+            {muted ? (
+              <FiMicOff className="size-5" aria-hidden="true" />
+            ) : interviewerSpeaking ? (
+              <FiVolume2 className="size-5" aria-hidden="true" />
+            ) : (
+              <FiMic className="size-5" aria-hidden="true" />
+            )}
+          </span>
+        </div>
 
         {/* Right Soundwave Bars */}
         <div className="flex items-center gap-1.5 h-16">
@@ -148,6 +158,11 @@ function VoiceVisualizer({
           })}
         </div>
       </div>
+
+      <p className="text-center">
+        <span className="hand block text-2xl leading-none font-bold text-ink">{person.name}</span>
+        <span className="text-xs font-semibold text-muted">{person.role[lang]}</span>
+      </p>
     </div>
   )
 }
@@ -167,6 +182,7 @@ export default function InterviewLivePage({ params }: { params: Promise<{ id: st
 
   const live = useInterviewSession(id)
   const session = detailQuery.data
+  const person = INTERVIEWERS[session?.persona as keyof typeof INTERVIEWERS] ?? INTERVIEWERS.NETRAL
 
   // Sesi sudah selesai → langsung ke halaman hasil.
   useEffect(() => {
@@ -265,6 +281,7 @@ export default function InterviewLivePage({ params }: { params: Promise<{ id: st
             micLevel={live.micLevel}
             muted={live.muted}
             lang={lang}
+            person={person}
           />
 
           {/* Live Transcript Stream */}
@@ -299,7 +316,7 @@ export default function InterviewLivePage({ params }: { params: Promise<{ id: st
                     >
                       <span className="label text-[10px] font-bold uppercase tracking-wider flex items-center gap-1 text-muted">
                         {isAi ? <FiVolume2 aria-hidden="true" /> : <FiMic aria-hidden="true" />}
-                        {isAi ? (lang === "id" ? "Pewawancara AI" : "AI Interviewer") : (lang === "id" ? "Kamu" : "You")}
+                        {isAi ? person.name : (lang === "id" ? "Kamu" : "You")}
                       </span>
                       <p className="font-semibold leading-relaxed">{entry.text}</p>
                     </div>

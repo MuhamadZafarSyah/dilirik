@@ -1,84 +1,31 @@
 "use client"
 
-import { Suspense, useEffect, useState } from "react"
-import Link from "next/link"
+import { Suspense, useEffect, useState, type ReactNode } from "react"
 import { useRouter, useSearchParams } from "next/navigation"
 import { useMutation, useQueryClient } from "@tanstack/react-query"
-import { motion, AnimatePresence } from "framer-motion"
-import {
-  FiArrowLeft,
-  FiArrowRight,
-  FiMic,
-  FiFileText,
-  FiBriefcase,
-  FiCheck,
-  FiZap,
-  FiTarget,
-  FiGlobe,
-  FiAward,
-  FiUsers,
-  FiHeadphones,
-  FiStar,
-} from "react-icons/fi"
-import { INTERVIEW_PERSONAS, INTERVIEW_PERSONA_LABELS, type InterviewPersona } from "@dilirik/shared"
+import { AnimatePresence, motion } from "framer-motion"
+import { FiArrowLeft, FiBriefcase, FiCheck, FiFileText, FiGlobe, FiMic, FiSearch } from "react-icons/fi"
+import type { InterviewPersona } from "@dilirik/shared"
 import { api, errorMessage } from "@/lib/api"
-import { PERSONA_ICONS } from "@/lib/persona-icons"
-import { useCvOptions, useJobOptions } from "@/lib/picker-queries"
-import { Button } from "@/components/ui/button"
-import { Card, Sticky } from "@/components/ui/card"
-import { EmptyState } from "@/components/ui/empty-state"
-import { InterviewNewSkeleton, PickerRowsSkeleton } from "@/components/ui/skeletons"
+import { useCvPicker, useJobPicker, type CvOptionItem, type JobOptionItem } from "@/lib/picker-queries"
 import { useI18n } from "@/lib/i18n"
 import { cn } from "@/lib/utils"
+import { Button } from "@/components/ui/button"
+import { Sticky } from "@/components/ui/card"
+import { EmptyState } from "@/components/ui/empty-state"
+import { Pagination, useClampPage } from "@/components/ui/pagination"
+import { InterviewNewSkeleton, PickerRowsSkeleton } from "@/components/ui/skeletons"
+import { INTERVIEWERS, InterviewerCarousel } from "@/components/interview/interviewer-carousel"
+import { QuestTrack } from "@/components/interview/quest-track"
 
-/** Bintang = tingkat kesulitan (1–4), dirender sebagai ikon, bukan emoji. */
-const DIFFICULTY_MAP: Record<InterviewPersona, { stars: number; level: string; color: string; badge: string }> = {
-  SANTAI: { stars: 1, level: "Level 1: Suportif", color: "border-green/60 bg-green/10 text-green", badge: "EASY" },
-  NETRAL: { stars: 2, level: "Level 2: Standar HR", color: "border-blue/60 bg-blue/10 text-blue", badge: "MEDIUM" },
-  TEGAS: { stars: 3, level: "Level 3: Tech Lead", color: "border-yellow/60 bg-yellow/20 text-ink", badge: "HARD" },
-  MENEKAN: { stars: 4, level: "Level 4: Boss Challenge", color: "border-red/60 bg-red/15 text-red", badge: "EXPERT" },
-}
+type Lang = "id" | "en"
 
-function DifficultyStars({ count }: { count: number }) {
-  return (
-    <span className="inline-flex items-center gap-0.5" aria-label={`Kesulitan ${count} dari 4`}>
-      {Array.from({ length: 4 }, (_, i) => (
-        <FiStar
-          key={i}
-          className={cn("h-3 w-3", i < count ? "fill-yellow text-ink" : "text-line")}
-          aria-hidden="true"
-        />
-      ))}
-    </span>
-  )
-}
+const t = (lang: Lang, id: string, en: string) => (lang === "id" ? id : en)
 
-function SelectedMark({ className }: { className?: string }) {
-  return (
-    <span className={cn("inline-flex items-center gap-1 font-bold", className)}>
-      <FiCheck aria-hidden="true" /> Terpilih
-    </span>
-  )
-}
-
-const slideVariants = {
-  enter: (direction: number) => ({
-    x: direction > 0 ? 40 : -40,
-    opacity: 0,
-    scale: 0.98,
-  }),
-  center: {
-    x: 0,
-    opacity: 1,
-    scale: 1,
-    transition: { duration: 0.25, ease: "easeOut" },
-  },
-  exit: (direction: number) => ({
-    x: direction < 0 ? 40 : -40,
-    opacity: 0,
-    scale: 0.98,
-    transition: { duration: 0.2, ease: "easeIn" },
-  }),
+const slide = {
+  enter: (dir: number) => ({ x: dir > 0 ? 48 : -48, opacity: 0 }),
+  center: { x: 0, opacity: 1, transition: { duration: 0.3, ease: [0.22, 1, 0.36, 1] } },
+  exit: (dir: number) => ({ x: dir > 0 ? -48 : 48, opacity: 0, transition: { duration: 0.18 } }),
 }
 
 export default function NewInterviewPage() {
@@ -89,35 +36,132 @@ export default function NewInterviewPage() {
   )
 }
 
+/** Teks pencarian yang baru dikirim ke server setelah pengguna berhenti mengetik. */
+function useDebounced(value: string, delay = 300) {
+  const [debounced, setDebounced] = useState(value)
+  useEffect(() => {
+    const timer = setTimeout(() => setDebounced(value.trim()), delay)
+    return () => clearTimeout(timer)
+  }, [value, delay])
+  return debounced
+}
+
+function StepHeading({ title, hint }: { title: string; hint: string }) {
+  return (
+    <div>
+      <h2 className="hand text-3xl leading-tight font-bold text-ink sm:text-4xl">{title}</h2>
+      <p className="mt-1 text-sm text-muted">{hint}</p>
+    </div>
+  )
+}
+
+function SearchBox({ value, onChange, label }: { value: string; onChange: (v: string) => void; label: string }) {
+  return (
+    <label className="relative block">
+      <span className="sr-only">{label}</span>
+      <FiSearch aria-hidden className="pointer-events-none absolute top-1/2 left-3.5 size-4 -translate-y-1/2 text-muted" />
+      <input
+        type="search"
+        value={value}
+        onChange={(event) => onChange(event.target.value)}
+        placeholder={label}
+        className="h-11 w-full rounded-xl border-2 border-line bg-panel pr-3 pl-10 text-sm text-ink placeholder:text-muted focus:border-ink focus:outline-none"
+      />
+    </label>
+  )
+}
+
+/** Satu kartu pilihan. Yang terpilih ditandai tinta dan centang, bukan hanya warna. */
+function PickCard({
+  selected,
+  onClick,
+  icon,
+  title,
+  meta,
+}: {
+  selected: boolean
+  onClick: () => void
+  icon: ReactNode
+  title: string
+  meta: ReactNode
+}) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      aria-pressed={selected}
+      className={cn(
+        "group flex w-full min-w-0 items-center gap-3 rounded-xl border-2 p-3.5 text-left transition-[border-color,background-color,transform] active:scale-[0.98]",
+        selected ? "border-ink bg-ink text-paper shadow-paper" : "border-line bg-panel text-ink hover:border-ink"
+      )}
+    >
+      <span
+        className={cn(
+          "grid size-10 shrink-0 place-items-center rounded-lg border-2",
+          selected ? "border-yellow bg-yellow text-ink" : "border-line bg-paper text-ink/70 group-hover:border-ink"
+        )}
+      >
+        {selected ? <FiCheck className="size-5" aria-hidden /> : icon}
+      </span>
+      <span className="min-w-0 flex-1">
+        <span className="block truncate font-bold">{title}</span>
+        <span className={cn("block truncate text-xs", selected ? "text-paper/75" : "text-muted")}>{meta}</span>
+      </span>
+    </button>
+  )
+}
+
+function jobTitle(job: JobOptionItem | null | undefined, lang: Lang) {
+  return job?.parsedJson?.jobTitle || t(lang, "Lowongan tanpa judul", "Untitled job")
+}
+
 function NewInterviewForm() {
   const router = useRouter()
   const params = useSearchParams()
   const queryClient = useQueryClient()
   const { lang } = useI18n()
-
-  const prefCvId = params.get("cvId")
-  const prefJobId = params.get("jobId")
   const analysisId = params.get("analysisId")
 
-  // Step state: 1 (CV), 2 (Job), 3 (Persona & Language)
-  const [step, setStep] = useState<number>(1)
-  const [direction, setDirection] = useState<number>(1)
-
-  const [cvId, setCvId] = useState<string | null>(prefCvId)
-  const [jobId, setJobId] = useState<string | null>(prefJobId)
-  const [persona, setPersona] = useState<InterviewPersona>("NETRAL")
-  const [interviewLang, setInterviewLang] = useState<"id" | "en">(lang)
+  const [step, setStep] = useState(1)
+  const [direction, setDirection] = useState(1)
   const [error, setError] = useState<string | null>(null)
 
-  const cvsQuery = useCvOptions()
-  const jobsQuery = useJobOptions()
+  const [cvId, setCvId] = useState<string | null>(params.get("cvId"))
+  const [jobId, setJobId] = useState<string | null>(params.get("jobId"))
+  // Item terpilih disimpan utuh supaya judulnya tetap tampil walau pindah halaman.
+  const [cv, setCv] = useState<CvOptionItem | null>(null)
+  const [job, setJob] = useState<JobOptionItem | null>(null)
+  const [persona, setPersona] = useState<InterviewPersona>("NETRAL")
+  const [interviewLang, setInterviewLang] = useState<Lang>(lang)
 
+  const [cvPage, setCvPage] = useState(1)
+  const [cvSearch, setCvSearch] = useState("")
+  const cvQ = useDebounced(cvSearch)
+  const [jobPage, setJobPage] = useState(1)
+  const [jobSearch, setJobSearch] = useState("")
+  const jobQ = useDebounced(jobSearch)
+
+  const cvsQuery = useCvPicker({ page: cvPage, q: cvQ, selected: cvId })
+  const jobsQuery = useJobPicker({ page: jobPage, q: jobQ, selected: jobId })
+  useClampPage(cvPage, setCvPage, cvsQuery.data?.meta)
+  useClampPage(jobPage, setJobPage, jobsQuery.data?.meta)
+
+  // Pencarian baru selalu mulai dari halaman pertama.
+  useEffect(() => setCvPage(1), [cvQ])
+  useEffect(() => setJobPage(1), [jobQ])
+
+  // Pilihan dari URL (mis. dari halaman analisis): ambil judulnya, atau lepas
+  // kalau item itu sudah tidak ada atau bukan milik pengguna ini.
   useEffect(() => {
-    if (cvId && cvsQuery.data && !cvsQuery.data.some((cv) => cv.id === cvId)) setCvId(null)
-  }, [cvId, cvsQuery.data])
+    if (!cvId || cv?.id === cvId || cvsQuery.isPlaceholderData || !cvsQuery.data) return
+    if (cvsQuery.data.selected) setCv(cvsQuery.data.selected)
+    else setCvId(null)
+  }, [cvId, cv, cvsQuery.data, cvsQuery.isPlaceholderData])
   useEffect(() => {
-    if (jobId && jobsQuery.data && !jobsQuery.data.some((job) => job.id === jobId)) setJobId(null)
-  }, [jobId, jobsQuery.data])
+    if (!jobId || job?.id === jobId || jobsQuery.isPlaceholderData || !jobsQuery.data) return
+    if (jobsQuery.data.selected) setJob(jobsQuery.data.selected)
+    else setJobId(null)
+  }, [jobId, job, jobsQuery.data, jobsQuery.isPlaceholderData])
 
   const createMutation = useMutation({
     mutationFn: async () => {
@@ -138,490 +182,236 @@ function NewInterviewForm() {
     onError: (err) => setError(errorMessage(err)),
   })
 
-  const cvs = cvsQuery.data ?? []
-  const jobs = jobsQuery.data ?? []
-
-  const selectedCv = cvs.find((c) => c.id === cvId)
-  const selectedJob = jobs.find((j) => j.id === jobId)
-  const selectedJobTitle = selectedJob
-    ? selectedJob.parsedJson?.jobTitle || (lang === "id" ? "Lowongan tanpa judul" : "Untitled job")
-    : lang === "id"
-    ? "Arena Umum (HR General)"
-    : "General HR Arena"
-
-  // Handlers for tactile card selection with auto-advance
-  const handleSelectCv = (id: string) => {
-    setCvId(id)
-    setTimeout(() => {
-      setDirection(1)
-      setStep(2)
-    }, 220)
+  const goTo = (next: number) => {
+    setDirection(next > step ? 1 : -1)
+    setStep(next)
   }
 
-  const handleSelectJob = (id: string | null) => {
-    setJobId(id)
-    setTimeout(() => {
-      setDirection(1)
-      setStep(3)
-    }, 220)
+  const pickCv = (item: CvOptionItem) => {
+    setCvId(item.id)
+    setCv(item)
+    // Jeda sebentar supaya tanda centangnya sempat terlihat sebelum pindah tahap.
+    setTimeout(() => goTo(2), 260)
   }
 
-  const prevStep = () => {
-    if (step > 1) {
-      setDirection(-1)
-      setStep(step - 1)
-    } else {
-      router.push("/app/interview")
-    }
+  const pickJob = (item: JobOptionItem | null) => {
+    setJobId(item?.id ?? null)
+    setJob(item)
+    setTimeout(() => goTo(3), 260)
   }
 
-  const nextStep = () => {
-    if (step < 3) {
-      setDirection(1)
-      setStep(step + 1)
-    }
-  }
+  const generalArena = t(lang, "Arena umum", "General arena")
+  const interviewer = INTERVIEWERS[persona]
+  const cvs = cvsQuery.data?.cvs ?? []
+  const jobs = jobsQuery.data?.jobs ?? []
 
   return (
-    <div className="mx-auto max-w-3xl space-y-6 p-3.5 sm:p-6">
-      {/* Top Bar: Back Button & Duolingo-style Progress Bar */}
-      <div className="space-y-3">
-        <div className="flex items-center justify-between gap-3">
-          <button
-            type="button"
-            onClick={prevStep}
-            className="label text-xs font-bold text-muted hover:text-ink flex items-center gap-1.5 bg-paper border-2 border-line px-3 py-1.5 rounded-xl shadow-xs transition-colors cursor-pointer"
-          >
-            <FiArrowLeft className="h-4 w-4" />
-            <span>
-              {step > 1
-                ? lang === "id"
-                  ? `Kembali ke Step ${step - 1}`
-                  : `Back to Step ${step - 1}`
-                : lang === "id"
-                ? "Keluar Arena"
-                : "Exit Arena"}
-            </span>
-          </button>
-
-          <div className="flex items-center gap-2">
-            <span className="label bg-yellow/30 border border-yellow/60 text-ink px-3 py-1 rounded-full text-xs font-bold uppercase tracking-wider hidden sm:inline-flex items-center gap-1">
-              <FiAward aria-hidden="true" /> Mode Gamifikasi
-            </span>
-            <span className="label bg-ink text-paper px-3 py-1 rounded-full text-xs font-bold shrink-0">
-              Step {step} / 3
-            </span>
-          </div>
-        </div>
-
-        {/* Duolingo Progress Fill */}
-        <div className="relative w-full bg-panel border-2 border-line rounded-full h-3.5 overflow-hidden shadow-inner p-0.5">
-          <motion.div
-            className="h-full bg-green-500 rounded-full"
-            initial={{ width: "33.33%" }}
-            animate={{ width: `${(step / 3) * 100}%` }}
-            transition={{ duration: 0.35, ease: "easeOut" }}
-          />
-        </div>
+    <div className="mx-auto max-w-3xl space-y-8 p-3.5 sm:p-6">
+      <div className="flex items-center justify-between gap-3">
+        <button
+          type="button"
+          onClick={() => (step > 1 ? goTo(step - 1) : router.push("/app/interview"))}
+          className="inline-flex min-h-11 items-center gap-1.5 rounded-xl border-2 border-line bg-panel px-3 text-sm font-bold text-ink hover:border-ink"
+        >
+          <FiArrowLeft className="size-4" aria-hidden />
+          {step > 1 ? t(lang, "Kembali", "Back") : t(lang, "Batal", "Cancel")}
+        </button>
+        <p className="text-sm font-bold text-muted">
+          {t(lang, `Tahap ${step} dari 3`, `Step ${step} of 3`)}
+        </p>
       </div>
 
-      {/* Main Animated Wizard Screen */}
-      <div className="relative overflow-hidden min-h-[420px]">
-        <AnimatePresence mode="wait" custom={direction}>
-          {step === 1 && (
-            <motion.div
-              key="step1"
-              custom={direction}
-              variants={slideVariants}
-              initial="enter"
-              animate="center"
-              exit="exit"
-              className="space-y-4"
-            >
-              <Card tape="yellow" pin rotate={-0.5} className="space-y-5 p-5 sm:p-7">
-                <div className="border-b-2 border-line pb-3">
-                  <div className="flex items-center gap-2.5">
-                    <span className="bg-ink text-paper h-8 w-8 rounded-xl flex items-center justify-center font-bold text-sm shadow-xs">
-                      1
-                    </span>
-                    <div>
-                      <h2 className="hand flex items-center gap-2 text-2xl sm:text-3xl font-bold text-ink">
-                        {lang === "id" ? "Pilih Karakter CV Kamu" : "Choose Your CV Character"}
-                        <FiFileText className="h-6 w-6" aria-hidden="true" />
-                      </h2>
-                      <p className="text-xs text-muted font-bold mt-0.5">
-                        {lang === "id"
-                          ? "Pilih CV master yang akan menjadi acuan pewawancara AI."
-                          : "Select the master CV to be evaluated by the AI interviewer."}
-                      </p>
-                    </div>
-                  </div>
-                </div>
+      <QuestTrack
+        lang={lang}
+        current={step}
+        onJump={goTo}
+        stops={[
+          { label: "CV", value: cv?.title ?? null },
+          { label: t(lang, "Arena", "Arena"), value: step > 2 || job ? (job ? jobTitle(job, lang) : generalArena) : null },
+          { label: t(lang, "Pewawancara", "Interviewer"), value: step === 3 ? interviewer.name : null },
+        ]}
+      />
 
-                {cvsQuery.isLoading ? (
-                  <PickerRowsSkeleton />
-                ) : cvs.length === 0 ? (
+      <div className="relative min-h-[30rem]">
+        <AnimatePresence mode="wait" custom={direction} initial={false}>
+          {step === 1 && (
+            <motion.section key="cv" custom={direction} variants={slide} initial="enter" animate="center" exit="exit" className="space-y-5">
+              <StepHeading
+                title={t(lang, "CV mana yang kamu bawa?", "Which CV are you bringing?")}
+                hint={t(
+                  lang,
+                  "Pewawancara akan bertanya berdasarkan isi CV ini.",
+                  "The interviewer will ask questions based on this CV."
+                )}
+              />
+              <SearchBox value={cvSearch} onChange={setCvSearch} label={t(lang, "Cari judul CV", "Search CV title")} />
+
+              {cvsQuery.isLoading ? (
+                <PickerRowsSkeleton rows={4} />
+              ) : cvs.length === 0 ? (
+                cvQ ? (
+                  <p className="rounded-xl border-2 border-dashed border-line p-6 text-center text-sm text-muted">
+                    {t(lang, `Tidak ada CV berjudul “${cvQ}”.`, `No CV titled “${cvQ}”.`)}
+                  </p>
+                ) : (
                   <EmptyState
-                    title={lang === "id" ? "Belum ada CV master" : "No master CV found"}
-                    ctaLabel={lang === "id" ? "+ Tambah Master CV Baru" : "+ Add New Master CV"}
+                    title={t(lang, "Belum ada CV", "No CV yet")}
+                    ctaLabel={t(lang, "Tambah CV", "Add a CV")}
                     ctaHref="/app/cv/new"
                   />
-                ) : (
-                  <div className="grid gap-3 sm:grid-cols-2">
-                    {cvs.map((cv) => {
-                      const selected = cvId === cv.id
-                      return (
-                        <motion.button
-                          key={cv.id}
-                          type="button"
-                          whileHover={{ scale: 1.02 }}
-                          whileTap={{ scale: 0.98 }}
-                          onClick={() => handleSelectCv(cv.id)}
-                          className={cn(
-                            "relative text-left p-4 rounded-xl border-2 transition-all select-none cursor-pointer flex flex-col justify-between space-y-2",
-                            selected
-                              ? "border-ink bg-ink text-paper shadow-paper -rotate-1"
-                              : "border-line bg-paper/80 hover:border-ink text-ink shadow-xs"
-                          )}
-                        >
-                          <div className="flex items-start justify-between gap-2">
-                            <span className="hand text-xl font-bold truncate">{cv.title}</span>
-                            <span
-                              className={cn(
-                                "label px-2 py-0.5 rounded text-[10px] uppercase font-bold shrink-0",
-                                selected ? "bg-yellow text-ink" : "bg-panel text-muted"
-                              )}
-                            >
-                              v{cv.version}
-                            </span>
-                          </div>
-                          <div className="flex items-center justify-between text-xs pt-1 border-t border-line/40">
-                            <span className={selected ? "text-paper/80 font-bold" : "text-muted font-bold"}>
-                              {cv.language.toUpperCase()}
-                            </span>
-                            {selected && <SelectedMark className="text-yellow text-sm" />}
-                          </div>
-                        </motion.button>
-                      )
-                    })}
-                  </div>
-                )}
-
-                {/* Footer Navigation CTA */}
-                <div className="pt-3 border-t-2 border-line flex items-center justify-between gap-3">
-                  <span className="text-xs text-muted font-bold inline-flex items-center gap-1">
-                    {cvId ? (
-                      <>
-                        <FiCheck aria-hidden="true" /> {lang === "id" ? "CV sudah dipilih" : "CV selected"}
-                      </>
-                    ) : lang === "id" ? (
-                      "Pilih salah satu CV di atas"
-                    ) : (
-                      "Select a CV above"
-                    )}
-                  </span>
-                  <Button
-                    variant="yellow"
-                    size="md"
-                    disabled={!cvId}
-                    onClick={nextStep}
-                    icon={<FiArrowRight />}
-                  >
-                    {lang === "id" ? "Lanjut ke Target Lowongan" : "Next to Target Job"}
-                  </Button>
+                )
+              ) : (
+                <div className={cn("grid grid-cols-1 gap-3 sm:grid-cols-2", cvsQuery.isPlaceholderData && "opacity-60")}>
+                  {cvs.map((item) => (
+                    <PickCard
+                      key={item.id}
+                      selected={cvId === item.id}
+                      onClick={() => pickCv(item)}
+                      icon={<FiFileText className="size-5" aria-hidden />}
+                      title={item.title}
+                      meta={`v${item.version} · ${item.language.toUpperCase()}`}
+                    />
+                  ))}
                 </div>
-              </Card>
-            </motion.div>
+              )}
+              <Pagination
+                lang={lang}
+                meta={cvsQuery.data?.meta}
+                onPageChange={setCvPage}
+                disabled={cvsQuery.isFetching}
+              />
+            </motion.section>
           )}
 
           {step === 2 && (
-            <motion.div
-              key="step2"
-              custom={direction}
-              variants={slideVariants}
-              initial="enter"
-              animate="center"
-              exit="exit"
-              className="space-y-4"
-            >
-              <Card tape="blue" rotate={0.5} className="space-y-5 p-5 sm:p-7">
-                <div className="border-b-2 border-line pb-3">
-                  <div className="flex items-center gap-2.5">
-                    <span className="bg-ink text-paper h-8 w-8 rounded-xl flex items-center justify-center font-bold text-sm shadow-xs">
-                      2
-                    </span>
-                    <div>
-                      <h2 className="hand flex items-center gap-2 text-2xl sm:text-3xl font-bold text-ink">
-                        {lang === "id" ? "Target Arena Lowongan" : "Target Job Arena"}
-                        <FiTarget className="h-6 w-6" aria-hidden="true" />
-                      </h2>
-                      <p className="text-xs text-muted font-bold mt-0.5">
-                        {lang === "id"
-                          ? "Pilih posisi & perusahaan yang ingin kamu simulasikan."
-                          : "Choose the position & company you want to simulate."}
-                      </p>
-                    </div>
-                  </div>
+            <motion.section key="job" custom={direction} variants={slide} initial="enter" animate="center" exit="exit" className="space-y-5">
+              <StepHeading
+                title={t(lang, "Mau latihan untuk lowongan apa?", "Which job are you practicing for?")}
+                hint={t(
+                  lang,
+                  "Pertanyaannya disesuaikan dengan syarat lowongan. Pilih arena umum untuk pertanyaan HR biasa.",
+                  "Questions follow the job's requirements. Pick the general arena for standard HR questions."
+                )}
+              />
+              <PickCard
+                selected={jobId === null}
+                onClick={() => pickJob(null)}
+                icon={<FiGlobe className="size-5" aria-hidden />}
+                title={generalArena}
+                meta={t(lang, "Pertanyaan umum rekruter, tanpa lowongan tertentu", "General recruiter questions, no specific job")}
+              />
+              <SearchBox
+                value={jobSearch}
+                onChange={setJobSearch}
+                label={t(lang, "Cari posisi atau perusahaan", "Search role or company")}
+              />
+              {jobsQuery.isLoading ? (
+                <PickerRowsSkeleton rows={4} />
+              ) : jobs.length === 0 ? (
+                <p className="rounded-xl border-2 border-dashed border-line p-6 text-center text-sm text-muted">
+                  {jobQ
+                    ? t(lang, `Tidak ada lowongan yang cocok dengan “${jobQ}”.`, `No job matches “${jobQ}”.`)
+                    : t(lang, "Belum ada lowongan tersimpan. Pakai arena umum dulu.", "No saved jobs yet. Use the general arena.")}
+                </p>
+              ) : (
+                <div className={cn("grid grid-cols-1 gap-3 sm:grid-cols-2", jobsQuery.isPlaceholderData && "opacity-60")}>
+                  {jobs.map((item) => (
+                    <PickCard
+                      key={item.id}
+                      selected={jobId === item.id}
+                      onClick={() => pickJob(item)}
+                      icon={<FiBriefcase className="size-5" aria-hidden />}
+                      title={jobTitle(item, lang)}
+                      meta={item.parsedJson?.company || t(lang, "Perusahaan tidak disebut", "Company not listed")}
+                    />
+                  ))}
                 </div>
-
-                <div className="grid gap-3 sm:grid-cols-2">
-                  {/* General HR Arena Option */}
-                  <motion.button
-                    type="button"
-                    whileHover={{ scale: 1.02 }}
-                    whileTap={{ scale: 0.98 }}
-                    onClick={() => handleSelectJob(null)}
-                    className={cn(
-                      "relative text-left p-4 rounded-xl border-2 transition-all select-none cursor-pointer flex flex-col justify-between space-y-2",
-                      jobId === null
-                        ? "border-ink bg-ink text-paper shadow-paper -rotate-1"
-                        : "border-line bg-paper/80 hover:border-ink text-ink shadow-xs"
-                    )}
-                  >
-                    <div>
-                      <span className="hand text-xl font-bold flex items-center gap-1.5">
-                        <FiGlobe className="h-4 w-4 shrink-0" aria-hidden="true" />
-                        {lang === "id" ? "Arena Umum (HR General)" : "General Arena (HR General)"}
-                      </span>
-                      <p className={cn("text-xs mt-1 leading-relaxed", jobId === null ? "text-paper/80" : "text-muted")}>
-                        {lang === "id"
-                          ? "Cocok untuk latihan bebas pertanyaan umum rekruter."
-                          : "Great for open practice with general recruiter questions."}
-                      </p>
-                    </div>
-                    {jobId === null && (
-                      <span className="text-yellow text-xs self-end border-t border-paper/20 pt-1 w-full flex justify-end">
-                        <SelectedMark />
-                      </span>
-                    )}
-                  </motion.button>
-
-                  {/* Saved Jobs List */}
-                  {jobs.map((job) => {
-                    const selected = jobId === job.id
-                    const title = job.parsedJson?.jobTitle || (lang === "id" ? "Lowongan tanpa judul" : "Untitled job")
-                    const company = job.parsedJson?.company
-                    return (
-                      <motion.button
-                        key={job.id}
-                        type="button"
-                        whileHover={{ scale: 1.02 }}
-                        whileTap={{ scale: 0.98 }}
-                        onClick={() => handleSelectJob(job.id)}
-                        className={cn(
-                          "relative text-left p-4 rounded-xl border-2 transition-all select-none cursor-pointer flex flex-col justify-between space-y-2",
-                          selected
-                            ? "border-ink bg-ink text-paper shadow-paper -rotate-1"
-                            : "border-line bg-paper/80 hover:border-ink text-ink shadow-xs"
-                        )}
-                      >
-                        <div>
-                          <span className="hand text-xl font-bold block truncate">{title}</span>
-                          <p className={cn("text-xs mt-1 truncate font-bold flex items-center gap-1", selected ? "text-paper/80" : "text-muted")}>
-                            <FiBriefcase className="shrink-0" aria-hidden="true" /> {company ? company : "Perusahaan Target"}
-                          </p>
-                        </div>
-                        {selected && (
-                          <span className="text-yellow text-xs self-end border-t border-paper/20 pt-1 w-full flex justify-end">
-                            <SelectedMark />
-                          </span>
-                        )}
-                      </motion.button>
-                    )
-                  })}
-                </div>
-
-                {/* Footer Navigation CTA */}
-                <div className="pt-3 border-t-2 border-line flex items-center justify-between gap-3">
-                  <Button variant="secondary" size="md" onClick={prevStep}>
-                    ← Kembali
-                  </Button>
-                  <Button
-                    variant="yellow"
-                    size="md"
-                    onClick={nextStep}
-                    icon={<FiArrowRight />}
-                  >
-                    {lang === "id" ? "Lanjut ke Mode Boss" : "Next to Boss Mode"}
-                  </Button>
-                </div>
-              </Card>
-            </motion.div>
+              )}
+              <Pagination
+                lang={lang}
+                meta={jobsQuery.data?.meta}
+                onPageChange={setJobPage}
+                disabled={jobsQuery.isFetching}
+              />
+            </motion.section>
           )}
 
           {step === 3 && (
-            <motion.div
-              key="step3"
-              custom={direction}
-              variants={slideVariants}
-              initial="enter"
-              animate="center"
-              exit="exit"
-              className="space-y-4"
-            >
-              <Card tape="red" pin rotate={-0.5} className="space-y-5 p-5 sm:p-7">
-                <div className="border-b-2 border-line pb-3">
-                  <div className="flex items-center gap-2.5">
-                    <span className="bg-ink text-paper h-8 w-8 rounded-xl flex items-center justify-center font-bold text-sm shadow-xs">
-                      3
-                    </span>
-                    <div>
-                      <h2 className="hand flex items-center gap-2 text-2xl sm:text-3xl font-bold text-ink">
-                        {lang === "id" ? "Pilih Mode Pewawancara" : "Select Boss Interviewer Style"}
-                        <FiUsers className="h-6 w-6" aria-hidden="true" />
-                      </h2>
-                      <p className="text-xs text-muted font-bold mt-0.5">
-                        {lang === "id"
-                          ? "Pilih tingkat kesulitan pewawancara dan bahasa interview."
-                          : "Choose interviewer difficulty and conversation language."}
-                      </p>
-                    </div>
-                  </div>
-                </div>
+            <motion.section key="boss" custom={direction} variants={slide} initial="enter" animate="center" exit="exit" className="space-y-6">
+              <StepHeading
+                title={t(lang, "Pilih lawan bicaramu", "Pick your interviewer")}
+                hint={t(
+                  lang,
+                  "Makin banyak bintangnya, makin sulit pertanyaannya. Geser untuk melihat semuanya.",
+                  "More stars means harder questions. Swipe to see everyone."
+                )}
+              />
+              <InterviewerCarousel value={persona} onChange={setPersona} lang={lang} />
 
-                {/* Boss Difficulty Selector */}
-                <div className="space-y-2">
-                  <label className="block text-xs font-bold text-muted uppercase">
-                    1. Level Kesulitan Pewawancara:
+              <fieldset className="flex flex-wrap items-center justify-center gap-3">
+                <legend className="sr-only">{t(lang, "Bahasa interview", "Interview language")}</legend>
+                <span className="text-sm font-bold text-muted" aria-hidden>
+                  {t(lang, "Bahasa:", "Language:")}
+                </span>
+                {(["id", "en"] as const).map((code) => (
+                  <label
+                    key={code}
+                    className={cn(
+                      "inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-full border-2 px-4 text-sm font-bold transition-colors has-focus-visible:outline-3 has-focus-visible:outline-ink",
+                      interviewLang === code ? "border-ink bg-ink text-paper" : "border-line bg-panel text-ink hover:border-ink"
+                    )}
+                  >
+                    <input
+                      type="radio"
+                      name="interview-lang"
+                      value={code}
+                      checked={interviewLang === code}
+                      onChange={() => setInterviewLang(code)}
+                      className="sr-only"
+                    />
+                    {code === "id" ? "Bahasa Indonesia" : "English"}
                   </label>
-                  <div className="grid gap-3 sm:grid-cols-2">
-                    {INTERVIEW_PERSONAS.map((p) => {
-                      const label = INTERVIEW_PERSONA_LABELS[p]
-                      const diff = DIFFICULTY_MAP[p]
-                      const selected = persona === p
-                      const PersonaIcon = PERSONA_ICONS[p]
-
-                      return (
-                        <motion.button
-                          key={p}
-                          type="button"
-                          whileHover={{ scale: 1.02 }}
-                          whileTap={{ scale: 0.98 }}
-                          onClick={() => setPersona(p)}
-                          className={cn(
-                            "relative text-left p-4 rounded-xl border-2 transition-all select-none cursor-pointer flex flex-col justify-between space-y-2",
-                            selected
-                              ? "border-ink bg-panel shadow-lift ring-2 ring-ink -rotate-1"
-                              : "border-line bg-paper/60 hover:border-ink shadow-paper"
-                          )}
-                        >
-                          <div>
-                            <div className="flex items-center justify-between gap-2 mb-1">
-                              <span className="bg-paper border-2 border-line text-ink flex h-9 w-9 items-center justify-center rounded-full">
-                                <PersonaIcon className="h-4.5 w-4.5" aria-hidden="true" />
-                              </span>
-                              <span className={cn("label px-2 py-0.5 rounded-md text-[10px] font-bold uppercase border", diff.color)}>
-                                {diff.badge}
-                              </span>
-                            </div>
-                            <h3 className="hand text-xl font-bold text-ink">
-                              {lang === "id" ? label.id : label.en}
-                            </h3>
-                            <p className="text-muted text-xs leading-relaxed mt-1">
-                              {lang === "id" ? label.hint.id : label.hint.en}
-                            </p>
-                          </div>
-                          <div className="pt-2 border-t border-line/60 flex items-center justify-between text-[11px] font-bold">
-                            <span className="text-muted inline-flex items-center gap-1.5">
-                              <DifficultyStars count={diff.stars} /> {diff.level}
-                            </span>
-                            {selected && <SelectedMark className="text-green" />}
-                          </div>
-                        </motion.button>
-                      )
-                    })}
-                  </div>
-                </div>
-
-                {/* Language Selector */}
-                <div className="space-y-2 pt-2 border-t border-line/60">
-                  <label className="block text-xs font-bold text-muted uppercase">
-                    2. Bahasa Percakapan Pewawancara:
-                  </label>
-                  <div className="grid gap-3 grid-cols-2">
-                    <motion.button
-                      type="button"
-                      whileHover={{ scale: 1.02 }}
-                      whileTap={{ scale: 0.98 }}
-                      onClick={() => setInterviewLang("id")}
-                      className={cn(
-                        "relative text-left p-3.5 rounded-xl border-2 transition-all select-none cursor-pointer flex items-center justify-between",
-                        interviewLang === "id"
-                          ? "border-ink bg-ink text-paper shadow-paper"
-                          : "border-line bg-paper/80 hover:border-ink text-ink shadow-xs"
-                      )}
-                    >
-                      <span className="hand text-lg font-bold">Indonesia</span>
-                      {interviewLang === "id" && <FiCheck className="text-yellow h-5 w-5" aria-label="terpilih" />}
-                    </motion.button>
-
-                    <motion.button
-                      type="button"
-                      whileHover={{ scale: 1.02 }}
-                      whileTap={{ scale: 0.98 }}
-                      onClick={() => setInterviewLang("en")}
-                      className={cn(
-                        "relative text-left p-3.5 rounded-xl border-2 transition-all select-none cursor-pointer flex items-center justify-between",
-                        interviewLang === "en"
-                          ? "border-ink bg-ink text-paper shadow-paper"
-                          : "border-line bg-paper/80 hover:border-ink text-ink shadow-xs"
-                      )}
-                    >
-                      <span className="hand text-lg font-bold">English</span>
-                      {interviewLang === "en" && <FiCheck className="text-yellow h-5 w-5" aria-label="selected" />}
-                    </motion.button>
-                  </div>
-                </div>
-              </Card>
-            </motion.div>
+                ))}
+              </fieldset>
+            </motion.section>
           )}
         </AnimatePresence>
       </div>
 
       {error && (
-        <Sticky tone="red" rotate={-0.5} className="text-center py-4">
+        <Sticky tone="red" rotate={-0.5} className="py-4 text-center">
           <p className="hand text-2xl font-bold text-red">{error}</p>
         </Sticky>
       )}
 
-      {/* Gamified Final Action Footer Bar */}
       {step === 3 && (
-        <motion.div
-          initial={{ opacity: 0, y: 15 }}
-          animate={{ opacity: 1, y: 0 }}
-          className="bg-panel border-2 border-line rounded-2xl p-5 shadow-paper space-y-3"
-        >
-          <div className="flex flex-col sm:flex-row items-center justify-between gap-4">
-            <div className="text-center sm:text-left space-y-1">
-              <p className="hand flex items-center justify-center gap-2 text-2xl font-bold text-ink sm:justify-start">
-                Siapkan Microfon & Tempat Tenang <FiHeadphones className="h-5 w-5" aria-hidden="true" />
-              </p>
-              <p className="scrawl text-muted text-xs">
-                CV: <span className="text-ink font-bold">{selectedCv?.title || "-"}</span> • Target:{" "}
-                <span className="text-ink font-bold">{selectedJobTitle}</span>
-              </p>
-            </div>
-
-            <Button
-              variant="danger"
-              size="lg"
-              icon={<FiMic />}
-              tape="red"
-              isLoading={createMutation.isPending}
-              disabled={!cvId || createMutation.isPending}
-              onClick={() => createMutation.mutate()}
-              className="w-full sm:w-auto px-8"
-            >
-              {createMutation.isPending
-                ? "Menyiapkan Arena…"
-                : lang === "id"
-                ? "MULAI TANDING SEKARANG"
-                : "START LIVE INTERVIEW"}
-            </Button>
-          </div>
-        </motion.div>
+        <div className="flex flex-col items-center gap-4 rounded-2xl border-2 border-ink bg-panel p-5 shadow-paper sm:flex-row sm:justify-between">
+          <p className="text-center text-sm leading-relaxed text-ink sm:text-left">
+            {t(lang, "Siapkan mikrofon dan tempat yang tenang.", "Get your microphone and a quiet spot ready.")}
+            <br />
+            <span className="text-muted">
+              {t(
+                lang,
+                `${interviewer.name} akan membuka percakapan begitu kamu masuk.`,
+                `${interviewer.name} will open the conversation when you join.`
+              )}
+            </span>
+          </p>
+          <Button
+            variant="danger"
+            size="lg"
+            icon={<FiMic />}
+            isLoading={createMutation.isPending}
+            disabled={!cvId || createMutation.isPending}
+            onClick={() => createMutation.mutate()}
+            className="w-full shrink-0 sm:w-auto"
+          >
+            {createMutation.isPending
+              ? t(lang, "Menyiapkan ruang…", "Preparing room…")
+              : t(lang, `Mulai interview dengan ${interviewer.name}`, `Start with ${interviewer.name}`)}
+          </Button>
+        </div>
       )}
     </div>
   )
 }
-

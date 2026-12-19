@@ -1,6 +1,6 @@
 import { Router } from "express"
 import { z } from "zod"
-import { INTERVIEW_CLOSING_PHRASES, INTERVIEW_LIVE_MODEL, INTERVIEW_PERSONAS, paginationQuerySchema } from "@dilirik/shared"
+import { INTERVIEW_CLOSING_PHRASES, INTERVIEW_LIVE_MODEL, INTERVIEW_PERSONAS, INTERVIEW_PERSONA_VOICES, type InterviewPersona, paginationQuerySchema } from "@dilirik/shared"
 import { requireAuth } from "../middleware/requireAuth"
 import { rateLimit } from "../middleware/rateLimit"
 import { createEphemeralToken } from "../lib/gemini"
@@ -65,6 +65,7 @@ interviewRouter.post("/sessions/:id/token", rateLimit("interview-token", 10, 60)
       token,
       expireAt,
       model: INTERVIEW_LIVE_MODEL,
+      voiceName: INTERVIEW_PERSONA_VOICES[session.persona as InterviewPersona],
       systemPrompt: session.systemPrompt,
       language: session.language,
       maxDurationSec: session.maxDurationSec,

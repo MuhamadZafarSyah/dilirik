@@ -1,6 +1,6 @@
 import { Router } from "express"
 import multer from "multer"
-import { createCvSchema, paginationQuerySchema, updateCvTitleSchema, MAX_CV_CHARS } from "@dilirik/shared"
+import { createCvSchema, paginationQuerySchema, pickerQuerySchema, updateCvTitleSchema, MAX_CV_CHARS } from "@dilirik/shared"
 import { requireAuth } from "../middleware/requireAuth"
 import { rateLimit } from "../middleware/rateLimit"
 import { HttpError } from "../middleware/errorHandler"
@@ -46,6 +46,13 @@ cvRouter.get("/", async (req, res, next) => {
 cvRouter.get("/options", async (req, res, next) => {
   try {
     res.json({ cvs: await cvService.listCvOptions(req.userId!) })
+  } catch (e) { next(e) }
+})
+
+// Pemilih bertahap: halaman kecil + pencarian — harus di atas "/:id"
+cvRouter.get("/picker", async (req, res, next) => {
+  try {
+    res.json(await cvService.pickCvs(req.userId!, pickerQuerySchema.parse(req.query)))
   } catch (e) { next(e) }
 })
 

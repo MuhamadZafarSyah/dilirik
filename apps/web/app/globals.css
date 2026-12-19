@@ -500,7 +500,7 @@ textarea:focus-visible:not(.outline-none) {
 @keyframes load-drop {
   from {
     opacity: 0;
-    transform: translateY(-4rem) rotate(-9deg) scale(1.08);
+    transform: translateY(-4rem) rotate(-4deg);
   }
 }
 @keyframes load-mark {
@@ -805,4 +805,12 @@ textarea:focus-visible:not(.outline-none) {
   display: flex !important;
   flex-direction: column !important;
   min-height: 0 !important;
+}
+
+/* Teks yang berganti karena pilihan pengguna (mis. balon kata pewawancara). */
+@keyframes fade-in {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
 }
